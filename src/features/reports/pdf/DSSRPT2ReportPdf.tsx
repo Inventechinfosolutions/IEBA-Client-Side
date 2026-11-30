@@ -1,5 +1,4 @@
 import { Document, Page, StyleSheet, Text, View, pdf } from "@react-pdf/renderer"
-import type { ReactNode } from "react"
 
 import { REPORT_PDF_DEFAULT_LOGOS } from "./reportPdfAssets"
 
@@ -23,9 +22,12 @@ import {
 } from "./reportPdf"
 
 const TABLE_WIDTH = 544
-const TABLE_HEADER_TOP = 78
+/** Under county header — report meta (incl. period) repeats on every page */
+const META_TOP = 78
+const META_HEIGHT = 54
+const TABLE_HEADER_TOP = META_TOP + META_HEIGHT
 const TABLE_HEADER_HEIGHT = 24
-/** Clears county header + repeating column header on pages 2+ */
+/** Clears county header + repeating meta + repeating column header on pages 2+ */
 const CONTENT_TOP = TABLE_HEADER_TOP + TABLE_HEADER_HEIGHT + 8
 
 const W = {
@@ -44,12 +46,12 @@ const styles = StyleSheet.create({
   content: {
     flexGrow: 1,
   },
-  reportMeta: {
-    marginBottom: 6,
+  reportMetaFixed: {
+    position: "absolute",
+    top: META_TOP,
+    left: 20,
+    width: TABLE_WIDTH,
     fontSize: 8,
-  },
-  pageOneIntro: {
-    marginBottom: 4,
   },
   tableHeaderFixed: {
     position: "absolute",
@@ -123,7 +125,7 @@ const styles = StyleSheet.create({
   },
 })
 
-function ReportMeta({
+function RepeatingReportMeta({
   reportCode,
   runDate,
   periodStarting,
@@ -135,7 +137,7 @@ function ReportMeta({
   periodEnding: string
 }) {
   return (
-    <View style={styles.reportMeta}>
+    <View style={styles.reportMetaFixed} fixed>
       <Text style={styles.metaLine}>
         <Text style={styles.metaLabel}>Report ID:</Text>
         {reportCode}
@@ -175,22 +177,11 @@ function TableHeaderRow() {
   )
 }
 
-function PageOneIntro({ children }: { children: ReactNode }) {
-  return (
-    <View
-      style={styles.pageOneIntro}
-      render={({ pageNumber }) => (pageNumber === 1 ? <View>{children}</View> : null)}
-    />
-  )
-}
-
 function RepeatingTableHeader() {
   return (
-    <View
-      style={styles.tableHeaderFixed}
-      fixed
-      render={({ pageNumber }) => (pageNumber > 1 ? <TableHeaderRow /> : null)}
-    />
+    <View style={styles.tableHeaderFixed} fixed>
+      <TableHeaderRow />
+    </View>
   )
 }
 
@@ -259,18 +250,14 @@ function DSSRPT2ReportDocument({
           rightLogoSrc={meta.rightLogoSrc}
         />
         <ReportPdfFooter variant={footerVariant} printedOn={printedOn} />
+        <RepeatingReportMeta
+          reportCode={reportDetails.reportCode}
+          runDate={reportDetails.runDate}
+          periodStarting={periodStarting}
+          periodEnding={periodEnding}
+        />
         <RepeatingTableHeader />
         <View style={styles.content}>
-          <PageOneIntro>
-            <ReportMeta
-              reportCode={reportDetails.reportCode}
-              runDate={reportDetails.runDate}
-              periodStarting={periodStarting}
-              periodEnding={periodEnding}
-            />
-          </PageOneIntro>
-          <View render={({ pageNumber }) => (pageNumber === 1 ? <TableHeaderRow /> : null)} />
-
           {employees.length === 0 ? (
             <Text style={styles.emptyMessage}>No data available for the selected period.</Text>
           ) : (
