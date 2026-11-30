@@ -150,7 +150,7 @@ function TableHeaderRow() {
       <Text style={[styles.headerCell, { width: W.nonAlloc, textAlign: "right" }]}>Non-Alloc Hours</Text>
       <Text style={[styles.headerCell, { width: W.totalHours, textAlign: "right" }]}>Total Hours</Text>
       <Text style={[styles.headerCell, { width: W.fte, textAlign: "right" }]}>FTE</Text>
-      <Text style={[styles.headerCell, { width: W.cost, textAlign: "right" }]}>Cost</Text>
+      <Text style={[styles.headerCell, { width: W.cost, textAlign: "right" }]}>Cost $</Text>
     </View>
   )
 }
@@ -178,7 +178,7 @@ function CostPoolTable({ costpool }: { costpool: Dssrpt4CostPool }) {
           </Text>
           <Text style={[styles.bodyCell, { width: W.totalHours }]}>{formatReportTime(employee.emptotal)}</Text>
           <Text style={[styles.bodyCell, { width: W.fte }]}>{formatReportTime(employee.empfte)}</Text>
-          <Text style={[styles.bodyCell, { width: W.cost }]}>{formatReportTime(employee.empcost)}</Text>
+          <Text style={[styles.bodyCell, { width: W.cost }]}>${formatReportTime(employee.empcost)}</Text>
         </View>
       ))}
 
@@ -197,7 +197,7 @@ function CostPoolTable({ costpool }: { costpool: Dssrpt4CostPool }) {
           {formatReportTime(costpool.totalfte)}
         </Text>
         <Text style={[styles.bodyCell, { width: W.cost, fontFamily: "Helvetica-Bold" }]}>
-          {formatReportTime(costpool.totalcost)}
+          ${formatReportTime(costpool.totalcost)}
         </Text>
       </View>
 
@@ -209,7 +209,7 @@ function CostPoolTable({ costpool }: { costpool: Dssrpt4CostPool }) {
         <Text style={[styles.leftCell, { width: W.nonAlloc }]} />
         <Text style={[styles.leftCell, { width: W.totalHours }]} />
         <Text style={[styles.leftCell, { width: W.fte }]} />
-        <Text style={[styles.leftCell, { width: W.cost }]} />
+        <Text style={[styles.leftCell, { width: W.cost }]}></Text>
       </View>
     </View>
   )
@@ -226,7 +226,7 @@ function GrandTotals({ payload }: { payload: Dssrpt4ReportPayload }) {
         <Text style={[styles.grandHeaderRight, { width: W.nonAlloc }]}>Hours Non-Alloc</Text>
         <Text style={[styles.grandHeaderRight, { width: W.totalHours }]}>Hours Total</Text>
         <Text style={[styles.grandHeaderRight, { width: W.fte }]}>FTEs</Text>
-        <Text style={[styles.grandHeaderRight, { width: W.cost }]}>Costs</Text>
+        <Text style={[styles.grandHeaderRight, { width: W.cost }]}>Cost $</Text>
       </View>
 
       <View style={styles.row}>
@@ -237,7 +237,7 @@ function GrandTotals({ payload }: { payload: Dssrpt4ReportPayload }) {
         </Text>
         <Text style={[styles.bodyCell, { width: W.totalHours }]}>{formatReportTime(payload.grandtotal)}</Text>
         <Text style={[styles.bodyCell, { width: W.fte }]}>{formatReportTime(payload.grandtotalfte)}</Text>
-        <Text style={[styles.bodyCell, { width: W.cost }]}>{formatReportTime(payload.grandtotalcosts)}</Text>
+        <Text style={[styles.bodyCell, { width: W.cost }]}>${formatReportTime(payload.grandtotalcosts)}</Text>
       </View>
     </View>
   )
