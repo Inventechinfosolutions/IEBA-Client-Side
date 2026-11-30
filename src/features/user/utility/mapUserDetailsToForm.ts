@@ -176,6 +176,10 @@ export function mergeUserDetailsIntoFormValues(
     roleAssignments: roleAssignmentsFromDetails(details),
     securityAssignedSnapshots: securitySnapshotsFromDepartmentRoles(details),
     supervisorApportioning: details.supervisorApportioning ?? previous.supervisorApportioning,
+    primaryDepartmentId:
+      details.primaryDepartmentId != null && Number(details.primaryDepartmentId) > 0
+        ? Number(details.primaryDepartmentId)
+        : previous.primaryDepartmentId ?? null,
     active,
     supervisorPrimary: details.primarySupervisor?.name?.trim() ?? previous.supervisorPrimary,
     supervisorSecondary: details.backupSupervisor?.name?.trim() ?? previous.supervisorSecondary,
@@ -246,6 +250,7 @@ export function mapFormValuesToUpdateDto(
     contacts: contactsPayloadForUpdate(values.phone),
     primarySupervisorId: (values.supervisorPrimaryId ?? "").trim(),
     backupSupervisorId: (values.supervisorSecondaryId ?? "").trim(),
+    primaryDepartmentId: values.primaryDepartmentId ?? null,
     supervisorApportioning: values.supervisorApportioning,
     activationStartDate: values.activationStartDate || undefined,
     activationEndDate: values.activationEndDate || undefined,

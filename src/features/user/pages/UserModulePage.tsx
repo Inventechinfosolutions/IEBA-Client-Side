@@ -82,6 +82,7 @@ const emptyFormValues: UserModuleFormValues = {
   programs: true,
   activities: true,
   supervisorApportioning: false,
+  primaryDepartmentId: null,
   clientAdmin: false,
   assignedMultiCodes: "",
   activationStartDate: "",

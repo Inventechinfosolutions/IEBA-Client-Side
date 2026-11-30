@@ -42,6 +42,16 @@ export type UserAssignedDepartmentsSettingChecks = {
   allowUserEntry: boolean
   leaveRequestDisabled: boolean
   displayTimeInHours: boolean
+  /** Effective flags: primary dept first, then top-level /user/config, then every/some. */
+  requiresStartEndTime: boolean
+  requiresSupportingDoc: boolean
+  removeAutoFillEndTime: boolean
+  requiresDescriptionActivityNotes: boolean
+  requiresDescriptionActivityNotesAnchor: boolean
+  requiresDescriptionActivityNotesMultiCode: boolean
+  requiresSaveAndSubmitButtonMoveToTop: boolean
+  allowActivationStartDateAndEndDate: boolean
+  primaryDepartmentId?: number | null
   timestudyAllowedDepartmentIds: Array<{ departmentId: number }>
   timestudyAllowedRaw: Array<{
     departmentId: number
@@ -80,10 +90,41 @@ export function useGetUserAssignedDepartmentsSettingChecks(
         console.error("Failed to fetch aggregated department settings", e)
       }
 
+      const departments: UserAssignedDepartmentsSettingChecks["departments"] = Array.isArray(
+        checkSettings?.departments,
+      )
+        ? checkSettings.departments
+        : []
+
+      const primaryDepartmentId =
+        checkSettings?.primaryDepartmentId != null && Number(checkSettings.primaryDepartmentId) > 0
+          ? Number(checkSettings.primaryDepartmentId)
+          : null
+
+      const primary =
+        primaryDepartmentId != null
+          ? departments.find((d) => Number(d.departmentId) === Number(primaryDepartmentId))
+          : undefined
+
+      // Primary dept wins; else top-level (backend primary-scoped); else every/some across depts.
+      const flag = (
+        key: keyof UserAssignedDepartmentsSettingChecks["departments"][number],
+        topLevel: unknown,
+        mode: "every" | "some",
+      ): boolean => {
+        if (primary != null && typeof primary[key] === "boolean") return primary[key] === true
+        if (typeof topLevel === "boolean") return topLevel
+        if (departments.length === 0) return false
+        return mode === "every"
+          ? departments.every((d) => d[key] === true)
+          : departments.some((d) => d[key] === true)
+      }
+
       const allowMultiCodes = checkSettings
         ? (checkSettings.departmentAllowMultiCodes === true ||
           checkSettings.allowMultiCodeForDate === true ||
-          (Array.isArray(checkSettings.userMultiCode) && checkSettings.userMultiCode.length > 0))
+          (Array.isArray(checkSettings.userMultiCode) && checkSettings.userMultiCode.length > 0) ||
+          primary?.departmentAllowMultiCodes === true)
         : false
       const userMultiCode = checkSettings ? checkSettings.userMultiCode ?? [] : []
       const apportioningRequired = checkSettings ? checkSettings.supervisorApportioning === true : false
@@ -118,34 +159,46 @@ export function useGetUserAssignedDepartmentsSettingChecks(
 
       const allowUserEntry = timestudyAllowedDepartmentIds.length > 0
 
-      const departments: UserAssignedDepartmentsSettingChecks["departments"] = Array.isArray(
-        checkSettings?.departments,
-      )
-        ? checkSettings.departments
-        : []
-
-      const leaveRequestDisabled =
-        checkSettings?.leaveRequestDisabled === true ||
-        (departments.length > 0 &&
-          departments.every((d) => d.leaveRequestDisabled === true))
-
-      // Hours only when every assigned dept opted in (API every()); mixed → minutes.
-      const displayTimeInHours =
-        checkSettings?.displayTimeInHours === true ||
-        (departments.length > 0 &&
-          departments.every((d) => d.displayTimeInHours === true))
-
       return {
         apportioningRequired,
         supervisorApportioning,
-        autoApportioning: checkSettings ? checkSettings.autoApportioning === true : false,
-        manualApportioning: checkSettings ? checkSettings.manualApportioning === true : false,
+        autoApportioning: flag("autoApportioning", checkSettings?.autoApportioning, "some"),
+        manualApportioning: flag("manualApportioning", checkSettings?.manualApportioning, "some"),
         allowMultiCodes,
         userMultiCode,
         departments,
         allowUserEntry,
-        leaveRequestDisabled,
-        displayTimeInHours,
+        leaveRequestDisabled: flag("leaveRequestDisabled", checkSettings?.leaveRequestDisabled, "every"),
+        displayTimeInHours: flag("displayTimeInHours", checkSettings?.displayTimeInHours, "every"),
+        requiresStartEndTime: flag("requiresStartEndTime", checkSettings?.requiresStartEndTime, "some"),
+        requiresSupportingDoc: flag("requiresSupportingDoc", checkSettings?.requiresSupportingDoc, "some"),
+        removeAutoFillEndTime: flag("removeAutoFillEndTime", checkSettings?.removeAutoFillEndTime, "every"),
+        requiresDescriptionActivityNotes: flag(
+          "requiresDescriptionActivityNotes",
+          checkSettings?.requiresDescriptionActivityNotes,
+          "some",
+        ),
+        requiresDescriptionActivityNotesAnchor: flag(
+          "requiresDescriptionActivityNotesAnchor",
+          checkSettings?.requiresDescriptionActivityNotesAnchor,
+          "some",
+        ),
+        requiresDescriptionActivityNotesMultiCode: flag(
+          "requiresDescriptionActivityNotesMultiCode",
+          checkSettings?.requiresDescriptionActivityNotesMultiCode,
+          "some",
+        ),
+        requiresSaveAndSubmitButtonMoveToTop: flag(
+          "requiresSaveAndSubmitButtonMoveToTop",
+          checkSettings?.requiresSaveAndSubmitButtonMoveToTop,
+          "every",
+        ),
+        allowActivationStartDateAndEndDate: flag(
+          "allowActivationStartDateAndEndDate",
+          checkSettings?.allowActivationStartDateAndEndDate,
+          "every",
+        ),
+        primaryDepartmentId,
         timestudyAllowedDepartmentIds,
         timestudyAllowedRaw,
         bypassSchedule,

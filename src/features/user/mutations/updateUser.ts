@@ -54,6 +54,7 @@ function mapUpdateInput(input: UpdateUserModuleInput): UpdateUserRequestDto {
       contacts: contactsPayloadForUpdate(values.phone),
       primarySupervisorId: (values.supervisorPrimaryId ?? "").trim(),
       backupSupervisorId: (values.supervisorSecondaryId ?? "").trim(),
+      primaryDepartmentId: values.primaryDepartmentId ?? null,
       supervisorApportioning: values.supervisorApportioning,
       activationStartDate: values.activationStartDate || undefined,
       activationEndDate: values.activationEndDate || undefined,
@@ -153,6 +154,18 @@ function mapUpdateInput(input: UpdateUserModuleInput): UpdateUserRequestDto {
 
   if (values.supervisorApportioning !== defaultValues.supervisorApportioning) {
     dto.supervisorApportioning = values.supervisorApportioning
+  }
+
+  const currentPrimaryDept =
+    values.primaryDepartmentId != null && Number(values.primaryDepartmentId) > 0
+      ? Number(values.primaryDepartmentId)
+      : null
+  const defaultPrimaryDept =
+    defaultValues.primaryDepartmentId != null && Number(defaultValues.primaryDepartmentId) > 0
+      ? Number(defaultValues.primaryDepartmentId)
+      : null
+  if (currentPrimaryDept !== defaultPrimaryDept) {
+    dto.primaryDepartmentId = currentPrimaryDept
   }
 
   if ((values.activationStartDate || "") !== (defaultValues.activationStartDate || "")) {

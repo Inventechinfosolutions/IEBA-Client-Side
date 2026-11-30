@@ -109,6 +109,7 @@ export type UserDetailsTab2Dto = {
   lastName: string
   name: string
   departmentsRoles: UserDetailsTab2DepartmentRoleDto[]
+  primaryDepartmentId?: number | null
 }
 
 /** POST /userdepartmentrole/assign/roles and …/unassign/roles body (per department). */

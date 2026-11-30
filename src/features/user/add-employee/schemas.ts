@@ -140,6 +140,8 @@ const userModuleFormFieldsSchema = z.object({
   programs: z.boolean(),
   activities: z.boolean(),
   supervisorApportioning: z.boolean(),
+  /** Primary department for multi-dept settings priority (Security Assignments). */
+  primaryDepartmentId: z.number().int().positive().nullable().optional(),
   clientAdmin: z.boolean(),
   assignedMultiCodes: z.string().trim().optional(),
   autoAssignedDepartments: z.string().trim().optional(),

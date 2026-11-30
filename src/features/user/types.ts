@@ -214,6 +214,7 @@ export type UpdateUserRequestDto = {
   assignedMultiCodes?: string[]
   primarySupervisorId?: string
   backupSupervisorId?: string
+  primaryDepartmentId?: number | null
   contacts?: UserContactItemPayload[]
   jobClassificationIds?: number[]
   emergencyContact?: EmergencyContactUpsertDto
@@ -276,6 +277,7 @@ export type UserDetailsDto = {
   location?: { id: number; name: string } | null
   primarySupervisor?: { id: string; name: string } | null
   backupSupervisor?: { id: string; name: string } | null
+  primaryDepartmentId?: number | null
   /** Always present from API; `id === 0` means no linked row. */
   emergencyContact: {
     id: number

@@ -351,6 +351,28 @@ export function SecurityAssignmentsPanel({
     return depts.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }))
   }, [assignedSnapshots])
 
+  // Keep primaryDepartmentId valid as assignments change.
+  useLayoutEffect(() => {
+    const current = getValues("primaryDepartmentId")
+    const assignedIds = new Set(assignedDepts.map((d) => d.id))
+    if (assignedDepts.length === 0) {
+      if (current != null) {
+        setValue("primaryDepartmentId", null, { shouldDirty: true, shouldValidate: true })
+      }
+      return
+    }
+    if (assignedDepts.length === 1) {
+      const onlyId = assignedDepts[0].id
+      if (Number(current) !== onlyId) {
+        setValue("primaryDepartmentId", onlyId, { shouldDirty: true, shouldValidate: true })
+      }
+      return
+    }
+    if (current != null && !assignedIds.has(Number(current))) {
+      setValue("primaryDepartmentId", null, { shouldDirty: true, shouldValidate: true })
+    }
+  }, [assignedDepts, getValues, setValue])
+
   const hasTimeStudySupervisorRole = useMemo(
     () => assignedSnapshots.some((s) => s.name.trim() === "Time Study Supervisor"),
     [assignedSnapshots],
@@ -1160,6 +1182,47 @@ export function SecurityAssignmentsPanel({
 
             <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-4 sm:pr-1 sm:pt-1">
               <div className="flex flex-wrap items-center gap-4 sm:gap-5">
+                {assignedDepts.length > 0 ? (
+                  <div className="flex items-center gap-2">
+                    <span className="whitespace-nowrap text-[11px] font-medium text-[#111827]">
+                      Primary Department
+                    </span>
+                    <Controller
+                      name="primaryDepartmentId"
+                      control={control}
+                      render={({ field }) => {
+                        const assignedIds = new Set(assignedDepts.map((d) => d.id))
+                        const value =
+                          field.value != null && assignedIds.has(Number(field.value))
+                            ? String(field.value)
+                            : assignedDepts.length === 1
+                              ? String(assignedDepts[0].id)
+                              : ""
+                        return (
+                          <Select
+                            value={value || undefined}
+                            onValueChange={(next) => {
+                              const n = Number(next)
+                              field.onChange(Number.isFinite(n) && n > 0 ? n : null)
+                            }}
+                          >
+                            <SelectTrigger className="h-9 w-[200px] rounded-[10px] border-[#e5e7eb] bg-white text-[11px]">
+                              <SelectValue placeholder="Select department" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {assignedDepts.map((dept) => (
+                                <SelectItem key={dept.id} value={String(dept.id)} className="text-[11px]">
+                                  {dept.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        )
+                      }}
+                    />
+                  </div>
+                ) : null}
+
                 <label className={`flex items-center gap-2 text-[11px] select-none ${isApportioningEnabled ? "cursor-pointer text-[#111827]" : "cursor-not-allowed text-[#9ca3af]"}`}>
                   <Controller
                     name="supervisorApportioning"

@@ -684,19 +684,27 @@ export function PersonalTimeStudyMobileEntryForm({
     const deptId = resolveDepartmentIdForProgram(parent.tsProgram) ?? parent.departmentId
     const departments = apportioningConfig?.departments
     const deptConfig = departments?.find((d: any) => Number(d.departmentId) === Number(deptId))
-    const activeConfig = deptId != null
-      ? (deptConfig ?? departments?.[0])
-      : (departments?.length === 1 ? departments[0] : deptConfig)
+    const primaryConfig = departments?.find(
+      (d: any) => Number(d.departmentId) === Number(apportioningConfig?.primaryDepartmentId),
+    )
+    // Primary dept settings take priority; else resolved dept → single → first.
+    const activeConfig =
+      primaryConfig ??
+      (deptId != null ? deptConfig : null) ??
+      (departments?.length === 1 ? departments[0] : null) ??
+      departments?.[0]
 
     if (!activeConfig) {
       return {
-        hideTime: false,
-        hideSupportingDoc: false,
-        hideDescriptionActivityNote: false,
-        hideDescriptionActivityNoteAnchor: false,
-        hideDescriptionActivityNoteMultiCode: false,
-        removeAutoFillEndTime: false,
-        moveSaveSubmitToTop: false,
+        hideTime: apportioningConfig?.requiresStartEndTime === false,
+        hideSupportingDoc: apportioningConfig?.requiresSupportingDoc === false,
+        hideDescriptionActivityNote: apportioningConfig?.requiresDescriptionActivityNotes === false,
+        hideDescriptionActivityNoteAnchor:
+          apportioningConfig?.requiresDescriptionActivityNotesAnchor === false,
+        hideDescriptionActivityNoteMultiCode:
+          apportioningConfig?.requiresDescriptionActivityNotesMultiCode === false,
+        removeAutoFillEndTime: apportioningConfig?.removeAutoFillEndTime === true,
+        moveSaveSubmitToTop: apportioningConfig?.requiresSaveAndSubmitButtonMoveToTop === true,
       }
     }
 
@@ -709,7 +717,7 @@ export function PersonalTimeStudyMobileEntryForm({
       removeAutoFillEndTime: activeConfig.removeAutoFillEndTime === true,
       moveSaveSubmitToTop: activeConfig.requiresSaveAndSubmitButtonMoveToTop === true,
     }
-  }, [apportioningConfig?.departments, resolveDepartmentIdForProgram])
+  }, [apportioningConfig, resolveDepartmentIdForProgram])
 
   const isMulticodeAllowedForParent = useCallback(
     (parent: TimeEntryParentRow) => {
@@ -790,6 +798,9 @@ export function PersonalTimeStudyMobileEntryForm({
   )
 
   const moveSaveSubmitToTop = useMemo(() => {
+    if (apportioningConfig?.requiresSaveAndSubmitButtonMoveToTop === true) {
+      return true
+    }
     const departments = apportioningConfig?.departments
     if (departments?.length === 1) return departments[0].requiresSaveAndSubmitButtonMoveToTop === true
     const activeParents = parents.filter(p => {
@@ -803,12 +814,13 @@ export function PersonalTimeStudyMobileEntryForm({
     })
     if (activeParents.length === 0) return false
     return activeParents.every(p => getRowSettings(p).moveSaveSubmitToTop)
-  }, [parents, getRowSettings, apportioningConfig?.departments])
+  }, [parents, getRowSettings, apportioningConfig])
 
   const allDepartmentsUseDecimalTime = useMemo(() => {
+    if (apportioningConfig?.requiresStartEndTime === false) return true
     const depts = apportioningConfig?.departments ?? []
     return depts.length > 0 && depts.every((d) => d.requiresStartEndTime === false)
-  }, [apportioningConfig?.departments])
+  }, [apportioningConfig])
 
   const resolveEffectiveHideTime = useCallback(
     (parent: TimeEntryParentRow) => {

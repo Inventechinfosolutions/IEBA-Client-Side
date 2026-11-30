@@ -7,12 +7,17 @@ export function parseUserDetailsTab2(payload: Record<string, unknown>): UserDeta
     ? (payload.departmentsRoles as UserDetailsTab2Dto["departmentsRoles"])
     : []
 
+  const primaryRaw = payload.primaryDepartmentId
+  const primaryDepartmentId =
+    primaryRaw != null && Number(primaryRaw) > 0 ? Number(primaryRaw) : null
+
   return {
     id: String(payload.id ?? "").trim(),
     firstName: String(payload.firstName ?? "").trim(),
     lastName: String(payload.lastName ?? "").trim(),
     name: String(payload.name ?? "").trim(),
     departmentsRoles,
+    primaryDepartmentId,
   }
 }
 
@@ -35,6 +40,11 @@ export function syncSecurityTab2Form(
     shouldValidate: true,
   })
   setValue("apportioningAllocations", apportioningAllocations, {
+    shouldDirty: false,
+    shouldTouch: false,
+    shouldValidate: true,
+  })
+  setValue("primaryDepartmentId", tab2.primaryDepartmentId ?? null, {
     shouldDirty: false,
     shouldTouch: false,
     shouldValidate: true,

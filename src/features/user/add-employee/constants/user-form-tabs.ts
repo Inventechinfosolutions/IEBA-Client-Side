@@ -28,6 +28,7 @@ export const addEmployeeTabFieldKeys: Record<
   security: [
     "roleAssignments",
     "supervisorApportioning",
+    "primaryDepartmentId",
     "clientAdmin",
     "apportioningAllocations",
     "departmentMultiCodes",
