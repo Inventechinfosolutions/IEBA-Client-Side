@@ -3,11 +3,17 @@ import { Document, Page, StyleSheet, Text, View, pdf } from "@react-pdf/renderer
 import { REPORT_PDF_DEFAULT_LOGOS } from "./reportPdfAssets"
 
 import {
+  DSSRPT_UNIFORM_META_HEIGHT,
+  DSSRPT_UNIFORM_META_TOP,
+  DssrptUniformReportMeta,
+} from "./DssrptUniformReportMeta"
+import {
   ReportPdfFooter,
   ReportPdfHeader,
   resolvePagePadding,
 } from "./ReportPdfChrome"
 import {
+  buildDssrptUniformMetaFields,
   buildResolvedPdfMeta,
   ensurePdfBlob,
   formatDssrpt2Fte,
@@ -16,18 +22,16 @@ import {
   resolveFooterVariant,
   sortDssrpt2ByActivityCode,
   type Dssrpt2GroupedEmployee,
+  type DssrptUniformMetaFields,
   type DSSRPT2ReportPdfProps,
   type ReportPdfFooterVariant,
   type ResolvedReportPdfMeta,
 } from "./reportPdf"
 
 const TABLE_WIDTH = 544
-/** Under county header — report meta (incl. period) repeats on every page */
-const META_TOP = 78
-const META_HEIGHT = 54
-const TABLE_HEADER_TOP = META_TOP + META_HEIGHT
+/** Under county header — uniform meta (I-1-I471) + column header on every page */
+const TABLE_HEADER_TOP = DSSRPT_UNIFORM_META_TOP + DSSRPT_UNIFORM_META_HEIGHT + 4
 const TABLE_HEADER_HEIGHT = 24
-/** Clears county header + repeating meta + repeating column header on pages 2+ */
 const CONTENT_TOP = TABLE_HEADER_TOP + TABLE_HEADER_HEIGHT + 8
 
 const W = {
@@ -46,25 +50,11 @@ const styles = StyleSheet.create({
   content: {
     flexGrow: 1,
   },
-  reportMetaFixed: {
-    position: "absolute",
-    top: META_TOP,
-    left: 20,
-    width: TABLE_WIDTH,
-    fontSize: 8,
-  },
   tableHeaderFixed: {
     position: "absolute",
     top: TABLE_HEADER_TOP,
     left: 20,
     width: TABLE_WIDTH,
-  },
-  metaLine: {
-    marginBottom: 2,
-  },
-  metaLabel: {
-    fontFamily: "Helvetica-Bold",
-    marginRight: 3,
   },
   table: {
     width: TABLE_WIDTH,
@@ -124,39 +114,6 @@ const styles = StyleSheet.create({
     padding: 12,
   },
 })
-
-function RepeatingReportMeta({
-  reportCode,
-  runDate,
-  periodStarting,
-  periodEnding,
-}: {
-  reportCode: string
-  runDate: string
-  periodStarting: string
-  periodEnding: string
-}) {
-  return (
-    <View style={styles.reportMetaFixed} fixed>
-      <Text style={styles.metaLine}>
-        <Text style={styles.metaLabel}>Report ID:</Text>
-        {reportCode}
-      </Text>
-      <Text style={styles.metaLine}>
-        <Text style={styles.metaLabel}>Run Date:</Text>
-        {runDate}
-      </Text>
-      <Text style={styles.metaLine}>
-        <Text style={styles.metaLabel}>Period Starting:</Text>
-        {periodStarting}
-      </Text>
-      <Text style={styles.metaLine}>
-        <Text style={styles.metaLabel}>Period Ending:</Text>
-        {periodEnding}
-      </Text>
-    </View>
-  )
-}
 
 function TableHeaderRow() {
   return (
@@ -225,15 +182,14 @@ function EmployeeSection({ employee }: { employee: Dssrpt2GroupedEmployee }) {
 
 function DSSRPT2ReportDocument({
   employees,
-  reportDetails,
-  periodStarting,
-  periodEnding,
   printedOn,
   meta,
   footerVariant,
+  uniformMeta,
 }: DSSRPT2ReportPdfProps & {
   meta: ResolvedReportPdfMeta
   footerVariant: ReportPdfFooterVariant
+  uniformMeta: DssrptUniformMetaFields
 }) {
   const pagePadding = {
     ...resolvePagePadding(footerVariant),
@@ -250,12 +206,7 @@ function DSSRPT2ReportDocument({
           rightLogoSrc={meta.rightLogoSrc}
         />
         <ReportPdfFooter variant={footerVariant} printedOn={printedOn} />
-        <RepeatingReportMeta
-          reportCode={reportDetails.reportCode}
-          runDate={reportDetails.runDate}
-          periodStarting={periodStarting}
-          periodEnding={periodEnding}
-        />
+        <DssrptUniformReportMeta {...uniformMeta} width={TABLE_WIDTH} />
         <RepeatingTableHeader />
         <View style={styles.content}>
           {employees.length === 0 ? (
@@ -280,6 +231,14 @@ export async function generateDSSRPT2ReportPdf(props: DSSRPT2ReportPdfProps): Pr
     REPORT_PDF_DEFAULT_LOGOS,
   )
   const footerVariant = resolveFooterVariant(meta.reportCode)
+  const uniformMeta = buildDssrptUniformMetaFields({
+    reportId: props.reportDetails.reportCode || "DSSRPT2",
+    runDate: props.reportDetails.runDate || printedOn,
+    periodStarting: props.periodStarting,
+    periodEnding: props.periodEnding,
+    dateFrom: props.periodStarting,
+    dateTo: props.periodEnding,
+  })
 
   const instance = pdf(
     <DSSRPT2ReportDocument
@@ -287,6 +246,7 @@ export async function generateDSSRPT2ReportPdf(props: DSSRPT2ReportPdfProps): Pr
       printedOn={printedOn}
       meta={meta}
       footerVariant={footerVariant}
+      uniformMeta={uniformMeta}
     />,
   )
 

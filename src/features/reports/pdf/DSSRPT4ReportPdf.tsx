@@ -3,11 +3,16 @@ import { Document, Page, StyleSheet, Text, View, pdf } from "@react-pdf/renderer
 import { REPORT_PDF_DEFAULT_LOGOS } from "./reportPdfAssets"
 
 import {
+  DssrptUniformReportMeta,
+  resolveDssrptUniformContentTop,
+} from "./DssrptUniformReportMeta"
+import {
   ReportPdfFooter,
   ReportPdfHeader,
   resolvePagePadding,
 } from "./ReportPdfChrome"
 import {
+  buildDssrptUniformMetaFields,
   buildResolvedPdfMeta,
   ensurePdfBlob,
   formatDssrpt4EmployeeName,
@@ -16,12 +21,14 @@ import {
   resolveFooterVariant,
   type Dssrpt4CostPool,
   type Dssrpt4ReportPayload,
+  type DssrptUniformMetaFields,
   type DSSRPT4ReportPdfProps,
   type ReportPdfFooterVariant,
   type ResolvedReportPdfMeta,
 } from "./reportPdf"
 
 const TABLE_WIDTH = 544
+const CONTENT_TOP = resolveDssrptUniformContentTop()
 
 const W = {
   employeeName: 141,
@@ -40,15 +47,6 @@ const styles = StyleSheet.create({
   },
   content: {
     flexGrow: 1,
-  },
-  reportMeta: {
-    marginBottom: 12,
-    fontSize: 7.2,
-  },
-  metaLine: {
-    marginBottom: 6,
-    fontFamily: "Helvetica-Bold",
-    fontSize: 7.2,
   },
   table: {
     width: TABLE_WIDTH,
@@ -131,16 +129,6 @@ const styles = StyleSheet.create({
     padding: 12,
   },
 })
-
-function ReportMeta({ periodStarting, periodEnding }: { periodStarting: string; periodEnding: string }) {
-  return (
-    <View style={styles.reportMeta}>
-      <Text style={styles.metaLine}>Report ID: DSSRPT4</Text>
-      <Text style={styles.metaLine}>Period Starting: {periodStarting}</Text>
-      <Text style={styles.metaLine}>Period Ending: {periodEnding}</Text>
-    </View>
-  )
-}
 
 function TableHeaderRow() {
   return (
@@ -245,16 +233,19 @@ function GrandTotals({ payload }: { payload: Dssrpt4ReportPayload }) {
 
 function DSSRPT4ReportDocument({
   payload,
-  periodStarting,
-  periodEnding,
   printedOn,
   meta,
   footerVariant,
+  uniformMeta,
 }: DSSRPT4ReportPdfProps & {
   meta: ResolvedReportPdfMeta
   footerVariant: ReportPdfFooterVariant
+  uniformMeta: DssrptUniformMetaFields
 }) {
-  const pagePadding = resolvePagePadding(footerVariant)
+  const pagePadding = {
+    ...resolvePagePadding(footerVariant),
+    paddingTop: CONTENT_TOP,
+  }
   const sortedCostPools = [...payload.costpools].sort((a, b) =>
     a.costpoolname.localeCompare(b.costpoolname, undefined, { sensitivity: "base" }),
   )
@@ -269,9 +260,8 @@ function DSSRPT4ReportDocument({
           rightLogoSrc={meta.rightLogoSrc}
         />
         <ReportPdfFooter variant={footerVariant} printedOn={printedOn} />
+        <DssrptUniformReportMeta {...uniformMeta} width={TABLE_WIDTH} />
         <View style={styles.content}>
-          <ReportMeta periodStarting={periodStarting} periodEnding={periodEnding} />
-
           {sortedCostPools.length === 0 ? (
             <Text style={styles.emptyMessage}>No data available for the selected period.</Text>
           ) : (
@@ -297,6 +287,14 @@ export async function generateDSSRPT4ReportPdf(props: DSSRPT4ReportPdfProps): Pr
     REPORT_PDF_DEFAULT_LOGOS,
   )
   const footerVariant = resolveFooterVariant(meta.reportCode)
+  const uniformMeta = buildDssrptUniformMetaFields({
+    reportId: "DSSRPT4",
+    runDate: printedOn,
+    periodStarting: props.periodStarting,
+    periodEnding: props.periodEnding,
+    dateFrom: props.periodStarting,
+    dateTo: props.periodEnding,
+  })
 
   const instance = pdf(
     <DSSRPT4ReportDocument
@@ -304,6 +302,7 @@ export async function generateDSSRPT4ReportPdf(props: DSSRPT4ReportPdfProps): Pr
       printedOn={printedOn}
       meta={meta}
       footerVariant={footerVariant}
+      uniformMeta={uniformMeta}
     />,
   )
 
