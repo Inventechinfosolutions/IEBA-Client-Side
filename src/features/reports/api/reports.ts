@@ -238,8 +238,9 @@ async function buildFrontendPdfReport(
       return await generateDSSRPT5ReportPdf({
         payload: unwrapDssrpt5Response(response),
         runDate: formatPrintedOnLabel(),
-        payrollQuarterFrom: formatDssrpt5UsDate(body.dateFrom),
-        payrollQuarterTo: formatDssrpt5UsDate(body.dateTo),
+        // Prefer raw ISO so FY/QTR + period formatting stay consistent with DSSRPT2–4 (I-1-I471).
+        payrollQuarterFrom: body.dateFrom || formatDssrpt5UsDate(body.dateFrom),
+        payrollQuarterTo: body.dateTo || formatDssrpt5UsDate(body.dateTo),
         meta,
       })
     }

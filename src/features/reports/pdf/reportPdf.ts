@@ -1923,17 +1923,106 @@ export function formatDssrpt3MonthLabel(month?: string): string {
   return `Timestudy Month: ${monthName} ${year}`
 }
 
-export function getDssrpt3FiscalQuarter(dateFrom?: string): string {
-  if (!dateFrom) return ""
-  const trimmed = dateFrom.trim()
+function parseDssrptMetaDateParts(raw?: string): { year: number; month: number } | null {
+  if (!raw) return null
+  const trimmed = raw.trim().split(/\s+/)[0] ?? ""
   const isoMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed)
-  const month = isoMatch ? Number(isoMatch[2]) : new Date(trimmed).getMonth() + 1
-  if (!Number.isFinite(month) || month <= 0) return ""
+  if (isoMatch) {
+    return { year: Number(isoMatch[1]), month: Number(isoMatch[2]) }
+  }
+  const mdYMatch = /^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/.exec(trimmed)
+  if (mdYMatch) {
+    return { year: Number(mdYMatch[3]), month: Number(mdYMatch[1]) }
+  }
+  const parsed = new Date(trimmed)
+  if (Number.isNaN(parsed.getTime())) return null
+  return { year: parsed.getFullYear(), month: parsed.getMonth() + 1 }
+}
 
+export function getDssrpt3FiscalQuarter(dateFrom?: string): string {
+  const parts = parseDssrptMetaDateParts(dateFrom)
+  if (!parts || !Number.isFinite(parts.month) || parts.month <= 0) return ""
+
+  const { month } = parts
   if (month >= 7 && month <= 9) return "Q1"
   if (month >= 10 && month <= 12) return "Q2"
   if (month >= 1 && month <= 3) return "Q3"
   return "Q4"
+}
+
+/** July–June fiscal year label, e.g. 2026-08-01 → "2026-2027". */
+export function deriveDssrptFiscalYearLabel(dateFrom?: string): string {
+  const parts = parseDssrptMetaDateParts(dateFrom)
+  if (!parts || !Number.isFinite(parts.year) || !Number.isFinite(parts.month) || parts.month <= 0) {
+    return ""
+  }
+  const { year, month } = parts
+  return month >= 7 ? `${year}-${year + 1}` : `${year - 1}-${year}`
+}
+
+/** I-1-I471: FY/QTR display shared by DSSRPT2–5. */
+export function formatDssrptFyQtr(fiscalYear?: string, dateFrom?: string): string {
+  const fy = (fiscalYear ?? "").trim() || deriveDssrptFiscalYearLabel(dateFrom)
+  const quarter = getDssrpt3FiscalQuarter(dateFrom)
+  if (fy && quarter) return `${fy}/${quarter}`
+  if (fy) return fy
+  return quarter
+}
+
+/** I-1-I471: Payroll Quarter display shared by DSSRPT2–5. */
+export function formatDssrptPayrollQuarter(periodStarting?: string, periodEnding?: string): string {
+  const from = formatReportDisplayDate(periodStarting) || (periodStarting ?? "").trim()
+  const to = formatReportDisplayDate(periodEnding) || (periodEnding ?? "").trim()
+  if (from && to) return `${from} thru ${to}`
+  return from || to
+}
+
+export type DssrptUniformMetaFields = {
+  reportId: string
+  runDate: string
+  fyQtr: string
+  periodStarting: string
+  periodEnding: string
+  /** Only set for DSSRPT5 — omitted/empty on DSSRPT2–4. */
+  payrollQuarter: string
+}
+
+export function buildDssrptUniformMetaFields(args: {
+  reportId: string
+  runDate?: string
+  fiscalYear?: string
+  dateFrom?: string
+  dateTo?: string
+  periodStarting?: string
+  periodEnding?: string
+  /** When true (DSSRPT5 only), include Payroll Quarter in the meta line. */
+  includePayrollQuarter?: boolean
+  payrollQuarterFrom?: string
+  payrollQuarterTo?: string
+}): DssrptUniformMetaFields {
+  const periodStarting =
+    formatReportDisplayDate(args.periodStarting) ||
+    formatReportDisplayDate(args.dateFrom) ||
+    (args.periodStarting ?? args.dateFrom ?? "").trim()
+  const periodEnding =
+    formatReportDisplayDate(args.periodEnding) ||
+    formatReportDisplayDate(args.dateTo) ||
+    (args.periodEnding ?? args.dateTo ?? "").trim()
+  const payrollQuarter = args.includePayrollQuarter
+    ? formatDssrptPayrollQuarter(
+        args.payrollQuarterFrom ?? args.periodStarting ?? args.dateFrom,
+        args.payrollQuarterTo ?? args.periodEnding ?? args.dateTo,
+      ) || `${periodStarting}${periodStarting && periodEnding ? " thru " : ""}${periodEnding}`
+    : ""
+
+  return {
+    reportId: args.reportId,
+    runDate: (args.runDate ?? "").trim() || formatPrintedOnLabel(),
+    fyQtr: formatDssrptFyQtr(args.fiscalYear, args.dateFrom ?? args.periodStarting),
+    periodStarting,
+    periodEnding,
+    payrollQuarter,
+  }
 }
 
 // --- DSSRPT4 helpers ---
@@ -3249,8 +3338,6 @@ export function resolveFooterVariant(reportCode: string): ReportPdfFooterVariant
   switch (reportCode) {
     case "TSCR":
     case "TSCR-MONTH":
-    case "DSSRPT4":
-    case "DSSRPT5":
     case "MCAH-TVTS":
     case "P111":
     case "P112":
@@ -3265,6 +3352,8 @@ export function resolveFooterVariant(reportCode: string): ReportPdfFooterVariant
     case "DSSRPT1":
     case "DSSRPT2":
     case "DSSRPT3": // I-1-I455: Printed on + Page X of Y (same as DSSRPT2)
+    case "DSSRPT4": // I-1-I467: Printed on + Page X of Y (same as DSSRPT2/3)
+    case "DSSRPT5": // same footer as DSSRPT4
     case "QTR-MONTH":
     case "P101":
     case "P110":
