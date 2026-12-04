@@ -3,28 +3,32 @@ import { Document, Page, StyleSheet, Text, View, pdf } from "@react-pdf/renderer
 import { REPORT_PDF_DEFAULT_LOGOS } from "./reportPdfAssets"
 
 import {
+  DssrptUniformReportMeta,
+  resolveDssrptUniformContentTop,
+} from "./DssrptUniformReportMeta"
+import {
   ReportPdfFooter,
   ReportPdfHeader,
   resolvePagePadding,
 } from "./ReportPdfChrome"
 import {
+  buildDssrptUniformMetaFields,
   buildResolvedPdfMeta,
   ensurePdfBlob,
-  formatDssrpt3MonthLabel,
   formatPrintedOnLabel,
-  formatReportDisplayDate,
   formatReportTime,
-  getDssrpt3FiscalQuarter,
   resolveFooterVariant,
   sortDssrpt3ByActivityCode,
   type Dssrpt3CostPool,
   type Dssrpt3ReportPayload,
+  type DssrptUniformMetaFields,
   type DSSRPT3ReportPdfProps,
   type ReportPdfFooterVariant,
   type ResolvedReportPdfMeta,
 } from "./reportPdf"
 
 const TABLE_WIDTH = 544
+const CONTENT_TOP = resolveDssrptUniformContentTop()
 
 const W = {
   activityName: 109,
@@ -43,26 +47,6 @@ const styles = StyleSheet.create({
   },
   content: {
     flexGrow: 1,
-  },
-  periodLabel: {
-    marginBottom: 10,
-    fontSize: 7.2,
-    fontFamily: "Helvetica-Bold",
-  },
-  periodRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    marginBottom: 10,
-  },
-  periodLabelText: {
-    fontSize: 7.2,
-    fontFamily: "Helvetica-Bold",
-    minWidth: 36,
-  },
-  periodValue: {
-    fontSize: 7.2,
-    fontFamily: "Helvetica-Bold",
   },
   table: {
     width: TABLE_WIDTH,
@@ -161,49 +145,6 @@ function TableHeaderRow() {
       <View style={[styles.headerCell, { width: W.fte }]}>
         <Text style={styles.headerText}>FTE</Text>
       </View>
-    </View>
-  )
-}
-
-function PeriodLabel({
-  isMonthly,
-  month,
-  fiscalYear,
-  dateFrom,
-  dateTo,
-}: {
-  isMonthly: boolean
-  month?: string
-  fiscalYear: string
-  dateFrom?: string
-  dateTo?: string
-}) {
-  if (isMonthly) {
-    return <Text style={styles.periodLabel}>{formatDssrpt3MonthLabel(month)}</Text>
-  }
-
-  const quarter = getDssrpt3FiscalQuarter(dateFrom)
-  const periodStart = formatReportDisplayDate(dateFrom)
-  const periodEnd = formatReportDisplayDate(dateTo)
-
-  return (
-    <View style={styles.periodRow}>
-      <Text style={styles.periodLabelText}>FY/QTR:</Text>
-      <Text style={styles.periodValue}>
-        {fiscalYear}/{quarter}
-      </Text>
-      {periodStart ? (
-        <>
-          <Text style={styles.periodLabelText}>Start Date:</Text>
-          <Text style={styles.periodValue}>{periodStart}</Text>
-        </>
-      ) : null}
-      {periodEnd ? (
-        <>
-          <Text style={styles.periodLabelText}>End Date:</Text>
-          <Text style={styles.periodValue}>{periodEnd}</Text>
-        </>
-      ) : null}
     </View>
   )
 }
@@ -359,18 +300,19 @@ function GrandTotals({ payload }: { payload: Dssrpt3ReportPayload }) {
 
 function DSSRPT3ReportDocument({
   payload,
-  isMonthly,
-  month,
-  dateFrom,
-  dateTo,
   printedOn,
   meta,
   footerVariant,
+  uniformMeta,
 }: DSSRPT3ReportPdfProps & {
   meta: ResolvedReportPdfMeta
   footerVariant: ReportPdfFooterVariant
+  uniformMeta: DssrptUniformMetaFields
 }) {
-  const pagePadding = resolvePagePadding(footerVariant)
+  const pagePadding = {
+    ...resolvePagePadding(footerVariant),
+    paddingTop: CONTENT_TOP,
+  }
   const sortedCostPools = [...payload.costPools].sort((a, b) =>
     a.costpoolname.localeCompare(b.costpoolname, undefined, { sensitivity: "base" }),
   )
@@ -385,15 +327,8 @@ function DSSRPT3ReportDocument({
           rightLogoSrc={meta.rightLogoSrc}
         />
         <ReportPdfFooter variant={footerVariant} printedOn={printedOn} />
+        <DssrptUniformReportMeta {...uniformMeta} width={TABLE_WIDTH} />
         <View style={styles.content}>
-          <PeriodLabel
-            isMonthly={isMonthly}
-            month={month}
-            fiscalYear={payload.fiscalYear}
-            dateFrom={dateFrom}
-            dateTo={dateTo}
-          />
-
           {sortedCostPools.length === 0 ? (
             <Text style={styles.emptyMessage}>No data available for the selected period.</Text>
           ) : (
@@ -419,6 +354,27 @@ export async function generateDSSRPT3ReportPdf(props: DSSRPT3ReportPdfProps): Pr
     REPORT_PDF_DEFAULT_LOGOS,
   )
   const footerVariant = resolveFooterVariant(meta.reportCode)
+  const monthBounds =
+    props.isMonthly && props.month && /^\d{4}-\d{2}$/.test(props.month)
+      ? (() => {
+          const [y, m] = props.month.split("-").map(Number)
+          const lastDay = new Date(y, m, 0).getDate()
+          const mm = String(m).padStart(2, "0")
+          return {
+            dateFrom: `${y}-${mm}-01`,
+            dateTo: `${y}-${mm}-${String(lastDay).padStart(2, "0")}`,
+          }
+        })()
+      : null
+  const dateFrom = props.dateFrom || monthBounds?.dateFrom
+  const dateTo = props.dateTo || monthBounds?.dateTo
+  const uniformMeta = buildDssrptUniformMetaFields({
+    reportId: "DSSRPT3",
+    runDate: printedOn,
+    fiscalYear: props.payload.fiscalYear,
+    dateFrom,
+    dateTo,
+  })
 
   const instance = pdf(
     <DSSRPT3ReportDocument
@@ -426,6 +382,7 @@ export async function generateDSSRPT3ReportPdf(props: DSSRPT3ReportPdfProps): Pr
       printedOn={printedOn}
       meta={meta}
       footerVariant={footerVariant}
+      uniformMeta={uniformMeta}
     />,
   )
 

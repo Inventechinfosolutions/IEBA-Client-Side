@@ -3,11 +3,16 @@ import { Document, Page, StyleSheet, Text, View, pdf } from "@react-pdf/renderer
 import { REPORT_PDF_DEFAULT_LOGOS } from "./reportPdfAssets"
 
 import {
+  DssrptUniformReportMeta,
+  resolveDssrptUniformContentTop,
+} from "./DssrptUniformReportMeta"
+import {
   ReportPdfFooter,
   ReportPdfHeader,
   resolvePagePadding,
 } from "./ReportPdfChrome"
 import {
+  buildDssrptUniformMetaFields,
   buildResolvedPdfMeta,
   ensurePdfBlob,
   formatDssrpt5Money,
@@ -15,12 +20,14 @@ import {
   resolveFooterVariant,
   type Dssrpt5DateRow,
   type Dssrpt5ReportPayload,
+  type DssrptUniformMetaFields,
   type DSSRPT5ReportPdfProps,
   type ReportPdfFooterVariant,
   type ResolvedReportPdfMeta,
 } from "./reportPdf"
 
 const TABLE_WIDTH = 752
+const CONTENT_TOP = resolveDssrptUniformContentTop()
 
 const W = {
   checkDate: 44,
@@ -54,14 +61,6 @@ const styles = StyleSheet.create({
   },
   content: {
     flexGrow: 1,
-  },
-  reportMeta: {
-    marginBottom: 10,
-  },
-  metaLine: {
-    marginBottom: 4,
-    fontFamily: "Helvetica-Bold",
-    fontSize: 7,
   },
   table: {
     width: TABLE_WIDTH,
@@ -123,26 +122,6 @@ const styles = StyleSheet.create({
     padding: 12,
   },
 })
-
-function ReportMeta({
-  runDate,
-  payrollQuarterFrom,
-  payrollQuarterTo,
-}: {
-  runDate: string
-  payrollQuarterFrom: string
-  payrollQuarterTo: string
-}) {
-  return (
-    <View style={styles.reportMeta}>
-      <Text style={styles.metaLine}>Report ID: DSSRPT5</Text>
-      <Text style={styles.metaLine}>Run Date: {runDate}</Text>
-      <Text style={styles.metaLine}>
-        Payroll Quarter: {payrollQuarterFrom} thru {payrollQuarterTo}
-      </Text>
-    </View>
-  )
-}
 
 function TableHeaderRow() {
   return (
@@ -313,17 +292,19 @@ function GrandTotals({ payload }: { payload: Dssrpt5ReportPayload }) {
 
 function DSSRPT5ReportDocument({
   payload,
-  runDate,
-  payrollQuarterFrom,
-  payrollQuarterTo,
   printedOn,
   meta,
   footerVariant,
+  uniformMeta,
 }: DSSRPT5ReportPdfProps & {
   meta: ResolvedReportPdfMeta
   footerVariant: ReportPdfFooterVariant
+  uniformMeta: DssrptUniformMetaFields
 }) {
-  const pagePadding = resolvePagePadding(footerVariant)
+  const pagePadding = {
+    ...resolvePagePadding(footerVariant),
+    paddingTop: CONTENT_TOP,
+  }
 
   return (
     <Document>
@@ -335,13 +316,8 @@ function DSSRPT5ReportDocument({
           rightLogoSrc={meta.rightLogoSrc}
         />
         <ReportPdfFooter variant={footerVariant} printedOn={printedOn} />
+        <DssrptUniformReportMeta {...uniformMeta} width={TABLE_WIDTH} />
         <View style={styles.content}>
-          <ReportMeta
-            runDate={runDate}
-            payrollQuarterFrom={payrollQuarterFrom}
-            payrollQuarterTo={payrollQuarterTo}
-          />
-
           {payload.dates.length === 0 ? (
             <Text style={styles.emptyMessage}>No data available for the selected period.</Text>
           ) : (
@@ -366,6 +342,17 @@ export async function generateDSSRPT5ReportPdf(props: DSSRPT5ReportPdfProps): Pr
     REPORT_PDF_DEFAULT_LOGOS,
   )
   const footerVariant = resolveFooterVariant(meta.reportCode)
+  const uniformMeta = buildDssrptUniformMetaFields({
+    reportId: "DSSRPT5",
+    runDate: props.runDate || printedOn,
+    periodStarting: props.payrollQuarterFrom,
+    periodEnding: props.payrollQuarterTo,
+    dateFrom: props.payrollQuarterFrom,
+    dateTo: props.payrollQuarterTo,
+    includePayrollQuarter: true,
+    payrollQuarterFrom: props.payrollQuarterFrom,
+    payrollQuarterTo: props.payrollQuarterTo,
+  })
 
   const instance = pdf(
     <DSSRPT5ReportDocument
@@ -373,6 +360,7 @@ export async function generateDSSRPT5ReportPdf(props: DSSRPT5ReportPdfProps): Pr
       printedOn={printedOn}
       meta={meta}
       footerVariant={footerVariant}
+      uniformMeta={uniformMeta}
     />,
   )
 
