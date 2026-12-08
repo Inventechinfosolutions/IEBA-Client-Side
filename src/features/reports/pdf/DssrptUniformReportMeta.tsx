@@ -41,9 +41,9 @@ function MetaPart({ label, value }: { label: string; value: string }) {
 }
 
 /**
- * Uniform DSSRPT2–5 report chrome (I-1-I471):
- * Report ID / Run Date / FY/QTR / Period Starting / Period Ending
- * (+ Payroll Quarter on DSSRPT5 only).
+ * Uniform DSSRPT2–5 report chrome (I-1-I471), one line:
+ * DSSRPT2–4: Report ID / Run Date / FY/QTR / Period Starting / Period Ending
+ * DSSRPT5: Report ID / Run Date / Payroll Quarter only (no time-study period fields).
  */
 export function DssrptUniformReportMeta({
   reportId,
