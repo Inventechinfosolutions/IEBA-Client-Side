@@ -345,11 +345,8 @@ export async function generateDSSRPT5ReportPdf(props: DSSRPT5ReportPdfProps): Pr
   const uniformMeta = buildDssrptUniformMetaFields({
     reportId: "DSSRPT5",
     runDate: props.runDate || printedOn,
-    periodStarting: props.payrollQuarterFrom,
-    periodEnding: props.payrollQuarterTo,
-    dateFrom: props.payrollQuarterFrom,
-    dateTo: props.payrollQuarterTo,
     includePayrollQuarter: true,
+    includeTimeStudyPeriodMeta: false,
     payrollQuarterFrom: props.payrollQuarterFrom,
     payrollQuarterTo: props.payrollQuarterTo,
   })

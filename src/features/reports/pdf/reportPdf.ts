@@ -1997,9 +1997,16 @@ export function buildDssrptUniformMetaFields(args: {
   periodEnding?: string
   /** When true (DSSRPT5 only), include Payroll Quarter in the meta line. */
   includePayrollQuarter?: boolean
+  /**
+   * When false (DSSRPT5), omit FY/QTR + Period Starting/Ending.
+   * DSSRPT5 keeps only Report ID, Run Date, Payroll Quarter (one-line).
+   * Default true for DSSRPT2–4.
+   */
+  includeTimeStudyPeriodMeta?: boolean
   payrollQuarterFrom?: string
   payrollQuarterTo?: string
 }): DssrptUniformMetaFields {
+  const includePeriodMeta = args.includeTimeStudyPeriodMeta !== false
   const periodStarting =
     formatReportDisplayDate(args.periodStarting) ||
     formatReportDisplayDate(args.dateFrom) ||
@@ -2018,9 +2025,11 @@ export function buildDssrptUniformMetaFields(args: {
   return {
     reportId: args.reportId,
     runDate: (args.runDate ?? "").trim() || formatPrintedOnLabel(),
-    fyQtr: formatDssrptFyQtr(args.fiscalYear, args.dateFrom ?? args.periodStarting),
-    periodStarting,
-    periodEnding,
+    fyQtr: includePeriodMeta
+      ? formatDssrptFyQtr(args.fiscalYear, args.dateFrom ?? args.periodStarting)
+      : "",
+    periodStarting: includePeriodMeta ? periodStarting : "",
+    periodEnding: includePeriodMeta ? periodEnding : "",
     payrollQuarter,
   }
 }
