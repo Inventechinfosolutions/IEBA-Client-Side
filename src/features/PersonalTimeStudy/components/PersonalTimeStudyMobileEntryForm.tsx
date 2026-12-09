@@ -796,7 +796,7 @@ export function PersonalTimeStudyMobileEntryForm({
       if (p.isLeave || !p.tsProgram) return false
       if (p.apportioning) {
         const isManual = p.apportioningType?.toUpperCase() === "MANUAL"
-        const isRejectedOrOpened = ["rejected", "opened"].includes(p.status?.toLowerCase() ?? "")
+        const isRejectedOrOpened = ["rejected", "opened", "draft"].includes(p.status?.toLowerCase() ?? "")
         return isManual && isRejectedOrOpened
       }
       return true
@@ -954,7 +954,7 @@ export function PersonalTimeStudyMobileEntryForm({
         if (!p.dbId || p.isLeave || p.leaveid) return false
         if (p.apportioning) {
           const isManual = p.apportioningType?.toUpperCase() === "MANUAL"
-          const isRejectedOrOpened = ["rejected", "opened"].includes(p.status?.toLowerCase() ?? "")
+          const isRejectedOrOpened = ["rejected", "opened", "draft"].includes(p.status?.toLowerCase() ?? "")
           return isManual && isRejectedOrOpened
         }
         return true
@@ -1152,7 +1152,7 @@ export function PersonalTimeStudyMobileEntryForm({
         if (p.isLeave || p.leaveid) return false
         if (p.apportioning) {
           const isManual = p.apportioningType?.toUpperCase() === "MANUAL"
-          const isRejectedOrOpened = ["rejected", "opened"].includes(p.status?.toLowerCase() ?? "")
+          const isRejectedOrOpened = ["rejected", "opened", "draft"].includes(p.status?.toLowerCase() ?? "")
           return isManual && isRejectedOrOpened
         }
         return true
@@ -1211,7 +1211,7 @@ export function PersonalTimeStudyMobileEntryForm({
       if (p.isLeave || p.leaveid) continue
       if (p.apportioning) {
         const isManual = p.apportioningType?.toUpperCase() === "MANUAL"
-        const isRejectedOrOpened = ["rejected", "opened"].includes(p.status?.toLowerCase() ?? "")
+        const isRejectedOrOpened = ["rejected", "opened", "draft"].includes(p.status?.toLowerCase() ?? "")
         if (!(isManual && isRejectedOrOpened)) continue
       }
       const hideTime = resolveEffectiveHideTime(p)
@@ -1286,7 +1286,7 @@ export function PersonalTimeStudyMobileEntryForm({
         if (p.isLeave || p.leaveid) return false
         if (p.apportioning) {
           const isManual = p.apportioningType?.toUpperCase() === "MANUAL"
-          const isRejectedOrOpened = ["rejected", "opened"].includes(p.status?.toLowerCase() ?? "")
+          const isRejectedOrOpened = ["rejected", "opened", "draft"].includes(p.status?.toLowerCase() ?? "")
           return isManual && isRejectedOrOpened
         }
         return true

@@ -114,28 +114,27 @@ export function TimeStudyMGTPage() {
 
                 return (
                   <div className="flex items-center gap-1.5">
-                    {/* If any day is still pending submission review: Show Approve/Reject */}
+                    {/* Keep Approve available even if another day in the week was rejected (I-1-I474).
+                        Dialog still lists only eligible Submitted days. */}
                     {showApproveReject && (
                       <>
-                        {!hasRejectedDayInWeek && (
-                          <MgtActionDateDialog
-                            action="approved"
-                            dates={dates}
-                            dayStatuses={dayStatuses}
-                            isSubmitting={isActionPending}
-                            onConfirm={(dateRanges) => handleAction("approved", dateRanges)}
-                            trigger={
-                              <button
-                                type="button"
-                                aria-label="Choose days to approve"
-                                title="Approve"
-                                className="inline-flex size-4 items-center justify-center rounded-full bg-[#22c55e] hover:bg-[#16a34a] shrink-0 transition-colors shadow-sm cursor-pointer animate-zoom-in-out z-10 relative"
-                              >
-                                <Check className="size-2.5 text-white" />
-                              </button>
-                            }
-                          />
-                        )}
+                        <MgtActionDateDialog
+                          action="approved"
+                          dates={dates}
+                          dayStatuses={dayStatuses}
+                          isSubmitting={isActionPending}
+                          onConfirm={(dateRanges) => handleAction("approved", dateRanges)}
+                          trigger={
+                            <button
+                              type="button"
+                              aria-label="Choose days to approve"
+                              title="Approve"
+                              className="inline-flex size-4 items-center justify-center rounded-full bg-[#22c55e] hover:bg-[#16a34a] shrink-0 transition-colors shadow-sm cursor-pointer animate-zoom-in-out z-10 relative"
+                            >
+                              <Check className="size-2.5 text-white" />
+                            </button>
+                          }
+                        />
                         <MgtActionDateDialog
                           action="rejected"
                           dates={dates}
