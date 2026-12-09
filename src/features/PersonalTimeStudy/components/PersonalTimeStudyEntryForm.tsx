@@ -883,7 +883,7 @@ export function PersonalTimeStudyEntryForm({
       if (p.isLeave || !p.tsProgram) return false
       if (p.apportioning) {
         const isManual = p.apportioningType?.toUpperCase() === "MANUAL"
-        const isRejectedOrOpened = ["rejected", "opened"].includes(p.status?.toLowerCase() ?? "")
+        const isRejectedOrOpened = ["rejected", "opened", "draft"].includes(p.status?.toLowerCase() ?? "")
         return isManual && isRejectedOrOpened
       }
       return true
@@ -1051,7 +1051,7 @@ export function PersonalTimeStudyEntryForm({
         if (!p.dbId || p.isLeave || p.leaveid) return false
         if (p.apportioning) {
           const isManual = p.apportioningType?.toUpperCase() === "MANUAL"
-          const isRejectedOrOpened = ["rejected", "opened"].includes(p.status?.toLowerCase() ?? "")
+          const isRejectedOrOpened = ["rejected", "opened", "draft"].includes(p.status?.toLowerCase() ?? "")
           return isManual && isRejectedOrOpened
         }
         return true
@@ -1287,7 +1287,8 @@ export function PersonalTimeStudyEntryForm({
   /**
    * @param overrideStatus  - Force a specific status on all records (e.g. "draft", "submitted").
    * @param changedOnly     - When true, only include rows that are new (no dbId) or differ from
-   *                          the server snapshot. Leave/apportioning rows are always excluded.
+   *                          the server snapshot. Leave rows are excluded. Manual apportioning
+   *                          rows are included when status is draft/opened/rejected.
    */
   const mapToPayload = (overrideStatus?: string, changedOnly = false): any[] => {
     const deptId = dropdownData?.[0]?.departmentId
@@ -1296,7 +1297,7 @@ export function PersonalTimeStudyEntryForm({
         if (p.isLeave || p.leaveid) return false
         if (p.apportioning) {
           const isManual = p.apportioningType?.toUpperCase() === "MANUAL"
-          const isRejectedOrOpened = ["rejected", "opened"].includes(p.status?.toLowerCase() ?? "")
+          const isRejectedOrOpened = ["rejected", "opened", "draft"].includes(p.status?.toLowerCase() ?? "")
           return isManual && isRejectedOrOpened
         }
         return true
@@ -1355,7 +1356,7 @@ export function PersonalTimeStudyEntryForm({
       if (p.isLeave || p.leaveid) continue
       if (p.apportioning) {
         const isManual = p.apportioningType?.toUpperCase() === "MANUAL"
-        const isRejectedOrOpened = ["rejected", "opened"].includes(p.status?.toLowerCase() ?? "")
+        const isRejectedOrOpened = ["rejected", "opened", "draft"].includes(p.status?.toLowerCase() ?? "")
         if (!(isManual && isRejectedOrOpened)) {
           continue
         }
@@ -1444,7 +1445,7 @@ export function PersonalTimeStudyEntryForm({
         if (p.isLeave || p.leaveid) return false
         if (p.apportioning) {
           const isManual = p.apportioningType?.toUpperCase() === "MANUAL"
-          const isRejectedOrOpened = ["rejected", "opened"].includes(p.status?.toLowerCase() ?? "")
+          const isRejectedOrOpened = ["rejected", "opened", "draft"].includes(p.status?.toLowerCase() ?? "")
           return isManual && isRejectedOrOpened
         }
         return true
