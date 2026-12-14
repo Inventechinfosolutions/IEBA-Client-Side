@@ -10,8 +10,8 @@ export const reportKeys = {
   /** @deprecated Use departmentsList — kept for query-cache compatibility during migration */
   departments: (reportKey: string) => [...reportKeys.all, "departments", reportKey] as const,
   maaEmployees: (types: string[], dept?: string) => [...reportKeys.all, "maa-employees", { types, dept }] as const,
-  costPoolUsers: (pools: string[], user: string, status?: string[]) =>
-    [...reportKeys.all, "cost-pool-users", { pools, user, status }] as const,
+  costPoolUsers: (pools: string[], user: string, status?: string[], fromDate?: string, toDate?: string) =>
+    [...reportKeys.all, "cost-pool-users", { pools, user, status, fromDate, toDate }] as const,
   maaTcmActivityDepartments: () => [...reportKeys.all, "maa-tcm-activity-departments"] as const,
   listAllPrograms: () => [...reportKeys.all, "list-all-programs"] as const,
   clpppPrograms: (departmentId: string) =>

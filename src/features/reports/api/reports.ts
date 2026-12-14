@@ -468,7 +468,13 @@ export async function apiGetMaaEmployees(activityTypes: string[], departmentId?:
   }))
 }
 
-export async function apiGetCostPoolUsers(costPoolIds: string[], userId: string, employeeStatus?: string[]): Promise<ReportSelectOption[]> {
+export async function apiGetCostPoolUsers(
+  costPoolIds: string[],
+  userId: string,
+  employeeStatus?: string[],
+  fromDate?: string,
+  toDate?: string,
+): Promise<ReportSelectOption[]> {
   // Build query string manually so commas stay raw (not percent‑encoded).
   // Each ID/value is individually encoded, then joined with a literal comma.
   const encodedCostPoolIds = costPoolIds.map(encodeURIComponent).join(",")
@@ -478,6 +484,8 @@ export async function apiGetCostPoolUsers(costPoolIds: string[], userId: string,
     const encodedStatus = employeeStatus.map(encodeURIComponent).join(",")
     parts.push(`employeeStatus=${encodedStatus}`)
   }
+  if (fromDate?.trim()) parts.push(`fromDate=${encodeURIComponent(fromDate.trim())}`)
+  if (toDate?.trim()) parts.push(`toDate=${encodeURIComponent(toDate.trim())}`)
   const query = parts.join("&")
   const data = await api.get<any>(`/report/cost-pools/users?${query}`)
   const list = Array.isArray(data) ? data : Array.isArray(data.data) ? data.data : []
@@ -589,6 +597,7 @@ export async function apiGetUsersUnderDepartment(
   page = 1,
   limit = DEFAULT_USERS_UNDER_DEPT_PAGE_SIZE,
   search?: string,
+  timeStudyUsersOnly = false,
 ): Promise<UsersUnderDepartmentResult> {
   const parts = [
     "type=getusersunderdepartmentbystatus",
@@ -608,6 +617,9 @@ export async function apiGetUsersUnderDepartment(
   }
   if (toDate?.trim()) {
     parts.push(`toDate=${encodeURIComponent(toDate.trim())}`)
+  }
+  if (timeStudyUsersOnly) {
+    parts.push("timeStudyUsersOnly=true")
   }
   const searchTerm = search?.trim()
   if (searchTerm) {
