@@ -51,10 +51,12 @@ export function useGetCostPoolUsers(
   employeeStatus: string[] | undefined,
   enabled: boolean,
   reportKey: string,
+  fromDate?: string,
+  toDate?: string,
 ) {
   return useQuery({
-    queryKey: [...reportKeys.costPoolUsers(costPoolIds, userId, employeeStatus), reportKey],
-    queryFn: () => apiGetCostPoolUsers(costPoolIds, userId, employeeStatus),
+    queryKey: [...reportKeys.costPoolUsers(costPoolIds, userId, employeeStatus, fromDate, toDate), reportKey],
+    queryFn: () => apiGetCostPoolUsers(costPoolIds, userId, employeeStatus, fromDate, toDate),
     enabled: enabled && costPoolIds.length > 0 && !!userId,
     ...reportQueryOptions,
   })
@@ -119,6 +121,7 @@ export function useGetUsersUnderDepartment(
   page = 1,
   limit = 20,
   search?: string,
+  timeStudyUsersOnly = false,
 ) {
   const statusStr = userStatus.length ? userStatus.join(",") : "active"
   const searchTerm = search?.trim() || undefined
@@ -127,7 +130,18 @@ export function useGetUsersUnderDepartment(
       ...reportKeys.all,
       "users-under-department",
       reportKey,
-      { departmentId, userId, masterCode, statusStr, fromDate, toDate, page, limit, search: searchTerm },
+      {
+        departmentId,
+        userId,
+        masterCode,
+        statusStr,
+        fromDate,
+        toDate,
+        page,
+        limit,
+        search: searchTerm,
+        timeStudyUsersOnly,
+      },
     ],
     queryFn: () =>
       apiGetUsersUnderDepartment(
@@ -140,6 +154,7 @@ export function useGetUsersUnderDepartment(
         page,
         limit,
         searchTerm,
+        timeStudyUsersOnly,
       ),
     enabled: enabled && !!departmentId,
     ...reportQueryOptions,

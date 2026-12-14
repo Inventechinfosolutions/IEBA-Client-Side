@@ -1149,6 +1149,7 @@ export function ReportForm({ module }: ReportFormProps) {
     return m ? `${m[2]}-${m[3]}-${m[1]}` : actualDateTo
   }, [actualDateTo])
   const hasReportPeriodDates = !!activityStartDate && !!activityEndDate
+  const reportKeyUpper = reportKey.toUpperCase()
   const shouldLoadDepartmentUsers =
     shouldFetchDepartmentUsers && (!showMasterCodes || hasReportPeriodDates)
 
@@ -1160,12 +1161,16 @@ export function ReportForm({ module }: ReportFormProps) {
     shouldFetchMaaEmployees,
     reportKey,
   )
+  const sendCostPoolPeriodDates =
+    reportKeyUpper === "DSSRPT3" || reportKeyUpper === "DSSRPT4"
   const { data: costPoolUsersData, isFetching: isCostPoolUsersFetching } = useGetCostPoolUsers(
     costPoolIdsArr,
     user?.id ?? "",
     employeeStatusArr,
-    shouldFetchCostPoolUsers,
+    shouldFetchCostPoolUsers && (!sendCostPoolPeriodDates || hasReportPeriodDates),
     reportKey,
+    sendCostPoolPeriodDates ? activityStartDate : undefined,
+    sendCostPoolPeriodDates ? activityEndDate : undefined,
   )
   const { data: departmentUsersData, isFetching: isDeptUsersFetching } = useGetUsersUnderDepartment(
     departmentId,
