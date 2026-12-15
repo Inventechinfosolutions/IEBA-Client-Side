@@ -3,6 +3,7 @@ import { toast } from "sonner"
 import {
   updateDepartmentNotificationConfig,
   type DepartmentNotificationType,
+  type NotificationScheduleConfig,
 } from "../api/departmentNotificationConfig"
 import { DEPT_NOTIFICATION_CONFIG_KEY } from "../queries/getDepartmentNotificationConfig"
 
@@ -16,6 +17,7 @@ export function useDepartmentNotificationConfigSave(departmentId: string | null)
         emailEnabled: boolean
         inAppEnabled: boolean
         active: boolean
+        scheduleConfig?: NotificationScheduleConfig | null
       }>,
     ) => {
       if (!departmentId) throw new Error("Department ID is required")

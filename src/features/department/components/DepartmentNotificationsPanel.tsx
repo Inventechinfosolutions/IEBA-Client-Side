@@ -2,14 +2,28 @@ import { useState, useEffect, useCallback } from "react"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { Switch } from "@/components/ui/switch"
+import { Checkbox } from "@/components/ui/checkbox"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Bell, Mail, Save } from "lucide-react"
 import { useGetDepartmentNotificationConfig } from "../queries/getDepartmentNotificationConfig"
 import { useDepartmentNotificationConfigSave } from "../hooks/useDepartmentNotificationConfigSave"
 import {
-  ALL_NOTIFICATION_TYPES,
+  DAYS_BEFORE_OPTIONS,
+  EMPLOYEE_NOTIFICATION_TYPES,
   NOTIFICATION_TYPE_LABELS,
+  REDESIGNED_NOTIFICATION_TYPES,
+  SUPERVISOR_NOTIFICATION_TYPES,
+  WEEKDAY_OPTIONS,
+  defaultScheduleForType,
+  synthesizeRedesignedFromLegacy,
   type DepartmentNotificationType,
-  type DepartmentNotificationConfigItem,
+  type NotificationScheduleConfig,
 } from "../api/departmentNotificationConfig"
 import { DepartmentEditContextHeader } from "./DepartmentEditContextHeader"
 
@@ -18,21 +32,25 @@ interface NotificationRow {
   emailEnabled: boolean
   inAppEnabled: boolean
   active: boolean
+  scheduleConfig: NotificationScheduleConfig
 }
 
-function mergeRowsFromServer(savedConfigs: DepartmentNotificationConfigItem[]): NotificationRow[] {
-  return ALL_NOTIFICATION_TYPES.map((nt) => {
-    const server = savedConfigs.find((c) => c.notificationType === nt)
-    if (server) {
-      return {
-        notificationType: nt,
-        emailEnabled: server.emailEnabled,
-        inAppEnabled: server.inAppEnabled,
-        active: server.active,
-      }
+function toRows(
+  savedConfigs: ReturnType<typeof synthesizeRedesignedFromLegacy>,
+): NotificationRow[] {
+  const synthesized = synthesizeRedesignedFromLegacy(savedConfigs)
+  return REDESIGNED_NOTIFICATION_TYPES.map((nt) => {
+    const server = synthesized.find((c) => c.notificationType === nt)
+    return {
+      notificationType: nt,
+      emailEnabled: server?.emailEnabled ?? true,
+      inAppEnabled: server?.inAppEnabled ?? true,
+      active: server?.active ?? true,
+      scheduleConfig: {
+        ...defaultScheduleForType(nt),
+        ...(server?.scheduleConfig ?? {}),
+      },
     }
-    // First-time type (not saved yet): default both channels + active on after API returned.
-    return { notificationType: nt, emailEnabled: true, inAppEnabled: true, active: true }
   })
 }
 
@@ -40,7 +58,6 @@ interface DepartmentNotificationsPanelProps {
   departmentId: string | null
   departmentCode?: string
   departmentName?: string
-  /** Only fetch when this tab is active — avoids unnecessary API calls. */
   isActive?: boolean
   onEnsureDepartmentId: () => Promise<string | null>
 }
@@ -62,7 +79,6 @@ export function DepartmentNotificationsPanel({
   } = useGetDepartmentNotificationConfig(departmentId, { enabled: canFetch })
   const saveMutation = useDepartmentNotificationConfigSave(departmentId)
 
-  // Empty until API has returned — never invent toggles before the request finishes.
   const [rows, setRows] = useState<NotificationRow[]>([])
   const [hasChanges, setHasChanges] = useState(false)
 
@@ -73,21 +89,36 @@ export function DepartmentNotificationsPanel({
       return
     }
     if (!isFetched) return
-    setRows(mergeRowsFromServer(savedConfigs ?? []))
+    setRows(toRows(savedConfigs ?? []))
     setHasChanges(false)
   }, [canFetch, isFetched, savedConfigs])
 
   const updateRow = useCallback(
-    (notificationType: DepartmentNotificationType, field: keyof NotificationRow, value: boolean) => {
+    (notificationType: DepartmentNotificationType, patch: Partial<NotificationRow>) => {
       setRows((prev) =>
-        prev.map((r) =>
-          r.notificationType === notificationType ? { ...r, [field]: value } : r,
-        ),
+        prev.map((r) => (r.notificationType === notificationType ? { ...r, ...patch } : r)),
       )
       setHasChanges(true)
     },
     [],
   )
+
+  const toggleDaysBefore = (notificationType: DepartmentNotificationType, day: number) => {
+    setRows((prev) =>
+      prev.map((r) => {
+        if (r.notificationType !== notificationType) return r
+        const current = new Set(r.scheduleConfig.daysBefore ?? [])
+        if (current.has(day)) current.delete(day)
+        else current.add(day)
+        const daysBefore = [...current].sort((a, b) => a - b)
+        return {
+          ...r,
+          scheduleConfig: { ...r.scheduleConfig, daysBefore },
+        }
+      }),
+    )
+    setHasChanges(true)
+  }
 
   const handleSave = async () => {
     if (!rows.length) return
@@ -103,6 +134,7 @@ export function DepartmentNotificationsPanel({
         emailEnabled: r.emailEnabled,
         inAppEnabled: r.inAppEnabled,
         active: r.active,
+        scheduleConfig: r.scheduleConfig,
       })),
     )
     setHasChanges(false)
@@ -114,30 +146,184 @@ export function DepartmentNotificationsPanel({
   const showEmptyWaiting = canFetch && !isFetched && !isError
   const showTable = canFetch && isFetched && rows.length > 0
 
+  const renderScheduleControls = (row: NotificationRow) => {
+    if (row.notificationType === "EMPLOYEE_TS_START") {
+      return (
+        <div className="mt-2 space-y-1.5">
+          <p className="text-[11px] text-[#6B7280]">
+            Notify how many days before start (select one or more):
+          </p>
+          <div className="flex flex-wrap gap-3">
+            {DAYS_BEFORE_OPTIONS.map((day) => {
+              const checked = (row.scheduleConfig.daysBefore ?? []).includes(day)
+              const label = day === 0 ? "Day of start" : `${day} day${day === 1 ? "" : "s"} before`
+              return (
+                <label
+                  key={day}
+                  className={`flex items-center gap-1.5 text-[12px] ${
+                    !row.active ? "opacity-50" : "text-[#374151]"
+                  }`}
+                >
+                  <Checkbox
+                    checked={checked}
+                    disabled={!row.active}
+                    onCheckedChange={() => toggleDaysBefore(row.notificationType, day)}
+                  />
+                  {label}
+                </label>
+              )
+            })}
+          </div>
+        </div>
+      )
+    }
+
+    const frequency = row.scheduleConfig.frequency ?? "weekly"
+    return (
+      <div className="mt-2 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] text-[#6B7280] w-[70px]">Frequency</span>
+          <Select
+            value={frequency}
+            disabled={!row.active}
+            onValueChange={(val: "daily" | "weekly") =>
+              updateRow(row.notificationType, {
+                scheduleConfig: {
+                  ...row.scheduleConfig,
+                  frequency: val,
+                  dayOfWeek: val === "weekly" ? (row.scheduleConfig.dayOfWeek ?? 5) : undefined,
+                },
+              })
+            }
+          >
+            <SelectTrigger className="h-8 w-[120px] text-[12px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="daily">Daily</SelectItem>
+              <SelectItem value="weekly">Weekly</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        {frequency === "weekly" ? (
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] text-[#6B7280] w-[70px]">Weekday</span>
+            <Select
+              value={String(row.scheduleConfig.dayOfWeek ?? 5)}
+              disabled={!row.active}
+              onValueChange={(val) =>
+                updateRow(row.notificationType, {
+                  scheduleConfig: {
+                    ...row.scheduleConfig,
+                    frequency: "weekly",
+                    dayOfWeek: Number(val),
+                  },
+                })
+              }
+            >
+              <SelectTrigger className="h-8 w-[140px] text-[12px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {WEEKDAY_OPTIONS.map((d) => (
+                  <SelectItem key={d.value} value={String(d.value)}>
+                    {d.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        ) : null}
+      </div>
+    )
+  }
+
+  const renderSection = (
+    title: string,
+    description: string,
+    types: DepartmentNotificationType[],
+  ) => {
+    const sectionRows = rows.filter((r) => types.includes(r.notificationType))
+    if (!sectionRows.length) return null
+    return (
+      <div className="space-y-3">
+        <div>
+          <h4 className="text-[14px] font-[600] text-[#111827]">{title}</h4>
+          <p className="text-[12px] text-[#6B7280] mt-0.5">{description}</p>
+        </div>
+        <div className="rounded-[10px] border border-[#E5E7EB] overflow-hidden divide-y divide-[#E5E7EB]">
+          {sectionRows.map((row) => (
+            <div
+              key={row.notificationType}
+              className={`px-4 py-3 space-y-2 ${!row.active ? "opacity-60 bg-[#F9FAFB]" : ""}`}
+            >
+              <div className="flex flex-col lg:flex-row lg:items-start gap-3 lg:gap-6">
+                <div className="flex-1 min-w-0">
+                  <div className="text-[13px] font-[600] text-[#374151]">
+                    {NOTIFICATION_TYPE_LABELS[row.notificationType]}
+                  </div>
+                  {renderScheduleControls(row)}
+                </div>
+                <div className="flex flex-wrap items-center gap-4 lg:gap-6 shrink-0">
+                  <label className="flex items-center gap-2 text-[12px] text-[#6B7280]">
+                    <Mail className="h-3.5 w-3.5" />
+                    Email
+                    <Switch
+                      checked={row.emailEnabled}
+                      disabled={!row.active}
+                      onCheckedChange={(val) =>
+                        updateRow(row.notificationType, { emailEnabled: val })
+                      }
+                      className="data-[state=checked]:bg-[#6C5DD3]"
+                    />
+                  </label>
+                  <label className="flex items-center gap-2 text-[12px] text-[#6B7280]">
+                    <Bell className="h-3.5 w-3.5" />
+                    In-App
+                    <Switch
+                      checked={row.inAppEnabled}
+                      disabled={!row.active}
+                      onCheckedChange={(val) =>
+                        updateRow(row.notificationType, { inAppEnabled: val })
+                      }
+                      className="data-[state=checked]:bg-[#6C5DD3]"
+                    />
+                  </label>
+                  <label className="flex items-center gap-2 text-[12px] text-[#6B7280]">
+                    Active
+                    <Switch
+                      checked={row.active}
+                      onCheckedChange={(val) => updateRow(row.notificationType, { active: val })}
+                      className="data-[state=checked]:bg-[#10B981]"
+                    />
+                  </label>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="px-4 sm:px-8 pb-6 sm:pb-8 space-y-6">
       {showDepartmentSummary ? (
-        <DepartmentEditContextHeader
-          code={departmentCode}
-          departmentName={departmentName}
-        />
+        <DepartmentEditContextHeader code={departmentCode} departmentName={departmentName} />
       ) : null}
 
-      {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div>
-          <h3 className="text-[15px] font-[600] text-[#111827]">
-            Notification Settings
-          </h3>
+          <h3 className="text-[15px] font-[600] text-[#111827]">Notification Settings</h3>
           <p className="text-[12px] text-[#6B7280] mt-1">
-            Configure email and in-app notifications for time study events
+            Configure when employees and supervisors are notified
             {departmentName?.trim() ? (
               <>
                 {" "}
-                in <span className="font-[600] text-[#6C5DD3]">{departmentName.trim()}</span>
+                for <span className="font-[600] text-[#6C5DD3]">{departmentName.trim()}</span>
               </>
             ) : null}
-            .
+            . Digests list open dates in one email instead of many separate notices.
           </p>
         </div>
         <Button
@@ -175,94 +361,30 @@ export function DepartmentNotificationsPanel({
 
       {showTable ? (
         <>
-          {/* Table */}
-          <div className="rounded-[10px] border border-[#E5E7EB] overflow-hidden">
-            {/* Table header */}
-            <div className="hidden sm:grid sm:grid-cols-[1fr_100px_100px_100px] bg-[#F9FAFB] border-b border-[#E5E7EB]">
-              <div className="px-4 py-3 text-[12px] font-[600] text-[#6B7280] uppercase tracking-wider">
-                Notification Type
-              </div>
-              <div className="px-4 py-3 text-center text-[12px] font-[600] text-[#6B7280] uppercase tracking-wider">
-                <div className="flex items-center justify-center gap-1.5">
-                  <Mail className="h-3.5 w-3.5" />
-                  Email
-                </div>
-              </div>
-              <div className="px-4 py-3 text-center text-[12px] font-[600] text-[#6B7280] uppercase tracking-wider">
-                <div className="flex items-center justify-center gap-1.5">
-                  <Bell className="h-3.5 w-3.5" />
-                  In-App
-                </div>
-              </div>
-              <div className="px-4 py-3 text-center text-[12px] font-[600] text-[#6B7280] uppercase tracking-wider">
-                Active
-              </div>
-            </div>
+          {renderSection(
+            "Employee Notifications",
+            "Remind staff before time study starts and about days not yet submitted (or rejected).",
+            EMPLOYEE_NOTIFICATION_TYPES,
+          )}
+          {renderSection(
+            "Supervisor Notifications",
+            "Missing-submittal and awaiting-approval digests (Daily/Weekly). Awaiting Approval also notifies the supervisor in-app/email immediately when an employee submits.",
+            SUPERVISOR_NOTIFICATION_TYPES,
+          )}
 
-            {/* Table rows */}
-            {rows.map((row, idx) => (
-              <div
-                key={row.notificationType}
-                className={`
-              flex flex-col sm:grid sm:grid-cols-[1fr_100px_100px_100px] items-start sm:items-center
-              px-4 py-3 sm:py-2.5 gap-2 sm:gap-0
-              ${idx < rows.length - 1 ? "border-b border-[#E5E7EB]" : ""}
-              ${!row.active ? "opacity-50" : ""}
-              transition-opacity duration-200
-            `}
-              >
-                <div className="text-[13px] font-[500] text-[#374151] pr-2">
-                  {NOTIFICATION_TYPE_LABELS[row.notificationType]}
-                </div>
-
-                <div className="flex items-center gap-2 sm:justify-center w-full sm:w-auto">
-                  <span className="sm:hidden text-[11px] text-[#9CA3AF] w-[50px]">Email</span>
-                  <Switch
-                    checked={row.emailEnabled}
-                    onCheckedChange={(val) =>
-                      updateRow(row.notificationType, "emailEnabled", val)
-                    }
-                    disabled={!row.active}
-                    className="data-[state=checked]:bg-[#6C5DD3]"
-                  />
-                </div>
-
-                <div className="flex items-center gap-2 sm:justify-center w-full sm:w-auto">
-                  <span className="sm:hidden text-[11px] text-[#9CA3AF] w-[50px]">In-App</span>
-                  <Switch
-                    checked={row.inAppEnabled}
-                    onCheckedChange={(val) =>
-                      updateRow(row.notificationType, "inAppEnabled", val)
-                    }
-                    disabled={!row.active}
-                    className="data-[state=checked]:bg-[#6C5DD3]"
-                  />
-                </div>
-
-                <div className="flex items-center gap-2 sm:justify-center w-full sm:w-auto">
-                  <span className="sm:hidden text-[11px] text-[#9CA3AF] w-[50px]">Active</span>
-                  <Switch
-                    checked={row.active}
-                    onCheckedChange={(val) =>
-                      updateRow(row.notificationType, "active", val)
-                    }
-                    className="data-[state=checked]:bg-[#10B981]"
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Info text */}
           <div className="text-[11px] text-[#9CA3AF] space-y-1">
             <p>
-              <strong>Email:</strong> Sends an email notification to the user&apos;s registered email address.
+              <strong>Email:</strong> Sends to the user&apos;s registered email address.
             </p>
             <p>
-              <strong>In-App:</strong> Shows a bell notification in the user&apos;s portal.
+              <strong>In-App:</strong> Shows a bell notification in the portal.
             </p>
             <p>
-              <strong>Active:</strong> Master toggle — disabling this turns off both email and in-app for that notification type.
+              <strong>Active:</strong> Master toggle — off disables both channels for that type.
+            </p>
+            <p>
+              <strong>Not Submitted digest:</strong> Lists only days the person time-studied that are
+              still open or rejected (prior 12 months). Submitted days drop off the next notice.
             </p>
           </div>
         </>
