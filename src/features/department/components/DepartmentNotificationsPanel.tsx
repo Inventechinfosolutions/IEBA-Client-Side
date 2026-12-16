@@ -15,7 +15,10 @@ import { useGetDepartmentNotificationConfig } from "../queries/getDepartmentNoti
 import { useDepartmentNotificationConfigSave } from "../hooks/useDepartmentNotificationConfigSave"
 import {
   DAYS_BEFORE_OPTIONS,
+  DEFAULT_INCLUSION_TIMEFRAME,
+  DIGEST_NOTIFICATION_TYPES,
   EMPLOYEE_NOTIFICATION_TYPES,
+  INCLUSION_TIMEFRAME_OPTIONS,
   NOTIFICATION_TYPE_LABELS,
   REDESIGNED_NOTIFICATION_TYPES,
   SUPERVISOR_NOTIFICATION_TYPES,
@@ -23,6 +26,7 @@ import {
   defaultScheduleForType,
   synthesizeRedesignedFromLegacy,
   type DepartmentNotificationType,
+  type NotificationInclusionTimeframe,
   type NotificationScheduleConfig,
 } from "../api/departmentNotificationConfig"
 import { DepartmentEditContextHeader } from "./DepartmentEditContextHeader"
@@ -116,6 +120,28 @@ export function DepartmentNotificationsPanel({
           scheduleConfig: { ...r.scheduleConfig, daysBefore },
         }
       }),
+    )
+    setHasChanges(true)
+  }
+
+  const selectedTimeframe: NotificationInclusionTimeframe =
+    rows.find(
+      (r) =>
+        DIGEST_NOTIFICATION_TYPES.includes(r.notificationType) &&
+        r.scheduleConfig.timeframe,
+    )?.scheduleConfig.timeframe ?? DEFAULT_INCLUSION_TIMEFRAME
+
+  const selectedTimeframeLabel =
+    INCLUSION_TIMEFRAME_OPTIONS.find((opt) => opt.value === selectedTimeframe)?.label ??
+    "Preceding 12 months"
+
+  const handleTimeframeChange = (timeframe: NotificationInclusionTimeframe) => {
+    setRows((prev) =>
+      prev.map((r) =>
+        DIGEST_NOTIFICATION_TYPES.includes(r.notificationType)
+          ? { ...r, scheduleConfig: { ...r.scheduleConfig, timeframe } }
+          : r,
+      ),
     )
     setHasChanges(true)
   }
@@ -361,6 +387,34 @@ export function DepartmentNotificationsPanel({
 
       {showTable ? (
         <>
+          <div className="rounded-[10px] border border-[#E5E7EB] bg-[#F9FAFB] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div className="text-[13px] font-[600] text-[#374151]">
+                Timeframe of Inclusion
+              </div>
+              <p className="text-[11px] text-[#6B7280] mt-0.5">
+                How far back consolidated Not Submitted and Awaiting Approval digests look for open or unapproved days.
+              </p>
+            </div>
+            <Select
+              value={selectedTimeframe}
+              onValueChange={(val) =>
+                handleTimeframeChange(val as NotificationInclusionTimeframe)
+              }
+            >
+              <SelectTrigger className="h-9 w-full sm:w-[210px] bg-white text-[12px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {INCLUSION_TIMEFRAME_OPTIONS.map((opt) => (
+                  <SelectItem key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
           {renderSection(
             "Employee Notifications",
             "Remind staff before time study starts and about days not yet submitted (or rejected).",
@@ -384,7 +438,7 @@ export function DepartmentNotificationsPanel({
             </p>
             <p>
               <strong>Not Submitted digest:</strong> Lists only days the person time-studied that are
-              still open or rejected (prior 12 months). Submitted days drop off the next notice.
+              still open or rejected ({selectedTimeframeLabel.toLowerCase()}). Submitted days drop off the next notice.
             </p>
           </div>
         </>
