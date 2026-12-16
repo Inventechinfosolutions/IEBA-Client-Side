@@ -21,10 +21,30 @@ export const DepartmentNotificationType = {
 export type DepartmentNotificationType =
   (typeof DepartmentNotificationType)[keyof typeof DepartmentNotificationType]
 
+export const INCLUSION_TIMEFRAME_OPTIONS = [
+  { value: "CURRENT_FY", label: "Current FY" },
+  { value: "PRECEDING_12_MONTHS", label: "Preceding 12 months" },
+  { value: "PRECEDING_6_MONTHS", label: "Preceding 6 Months" },
+  { value: "PRECEDING_QUARTER", label: "Preceding Quarter" },
+  { value: "PRECEDING_MONTH", label: "Preceding Month" },
+] as const
+
+export type NotificationInclusionTimeframe =
+  (typeof INCLUSION_TIMEFRAME_OPTIONS)[number]["value"]
+
+export const DEFAULT_INCLUSION_TIMEFRAME: NotificationInclusionTimeframe = "PRECEDING_12_MONTHS"
+
+export const DIGEST_NOTIFICATION_TYPES: readonly DepartmentNotificationType[] = [
+  DepartmentNotificationType.EMPLOYEE_NOT_SUBMITTED,
+  DepartmentNotificationType.SUPERVISOR_NOT_SUBMITTED,
+  DepartmentNotificationType.SUPERVISOR_AWAITING_APPROVAL,
+]
+
 export type NotificationScheduleConfig = {
   daysBefore?: number[]
   frequency?: "daily" | "weekly"
   dayOfWeek?: number
+  timeframe?: NotificationInclusionTimeframe
 }
 
 export const NOTIFICATION_TYPE_LABELS: Record<DepartmentNotificationType, string> = {
@@ -78,7 +98,7 @@ export function defaultScheduleForType(type: DepartmentNotificationType): Notifi
     case DepartmentNotificationType.EMPLOYEE_NOT_SUBMITTED:
     case DepartmentNotificationType.SUPERVISOR_NOT_SUBMITTED:
     case DepartmentNotificationType.SUPERVISOR_AWAITING_APPROVAL:
-      return { frequency: "weekly", dayOfWeek: 5 }
+      return { frequency: "weekly", dayOfWeek: 5, timeframe: DEFAULT_INCLUSION_TIMEFRAME }
     default:
       return {}
   }
@@ -137,7 +157,7 @@ export function synthesizeRedesignedFromLegacy(
       emailEnabled: empNotSub?.emailEnabled ?? true,
       inAppEnabled: empNotSub?.inAppEnabled ?? true,
       active: empNotSub?.active ?? true,
-      scheduleConfig: { frequency: "weekly", dayOfWeek: 5 },
+      scheduleConfig: { frequency: "weekly", dayOfWeek: 5, timeframe: DEFAULT_INCLUSION_TIMEFRAME },
     },
     {
       departmentId: deptId,
@@ -145,7 +165,7 @@ export function synthesizeRedesignedFromLegacy(
       emailEnabled: true,
       inAppEnabled: true,
       active: true,
-      scheduleConfig: { frequency: "weekly", dayOfWeek: 5 },
+      scheduleConfig: { frequency: "weekly", dayOfWeek: 5, timeframe: DEFAULT_INCLUSION_TIMEFRAME },
     },
     {
       departmentId: deptId,
@@ -153,7 +173,7 @@ export function synthesizeRedesignedFromLegacy(
       emailEnabled: supAwait?.emailEnabled ?? true,
       inAppEnabled: supAwait?.inAppEnabled ?? true,
       active: supAwait?.active ?? true,
-      scheduleConfig: { frequency: "weekly", dayOfWeek: 5 },
+      scheduleConfig: { frequency: "weekly", dayOfWeek: 5, timeframe: DEFAULT_INCLUSION_TIMEFRAME },
     },
   ]
 }
