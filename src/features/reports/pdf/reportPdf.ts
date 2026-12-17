@@ -59,6 +59,7 @@ export type P101GroupedActivity = {
 }
 
 export type P101GroupedEmployee = {
+  employeeKey?: string
   employeename: string
   activities: P101GroupedActivity[]
 }
@@ -76,7 +77,7 @@ export type P101ReportPdfProps = {
   endDate: string
   printedOn?: string
   meta?: ReportPdfMeta
-  /** Pre-remap FFP/MAA totals by normalized employee name — P101-ALL only. */
+  /** Pre-remap FFP/MAA totals keyed by employee group key (`id:<id>` or `name:<name>`) — P101-ALL only. */
   categoryTotalsByEmployee?: Map<string, P101AllCategoryTotals>
 }
 
@@ -173,6 +174,7 @@ export function resolveP110TotalsMode(reportCode?: string): P110TotalsMode {
 }
 
 export type P111Record = {
+  employeeId?: string
   employeename: string
   date: string
   starttime: string
@@ -191,6 +193,7 @@ export type P111DateGroup = {
 }
 
 export type P111GroupedEmployee = {
+  employeeId?: string
   employeename: string
   dates: P111DateGroup[]
 }
@@ -204,6 +207,7 @@ export type P111ReportPdfProps = {
 }
 
 export type P112Record = {
+  employeeId?: string
   employeename: string
   date: string
   starttime: string
@@ -224,6 +228,7 @@ export type P112DateGroup = {
 }
 
 export type P112GroupedEmployee = {
+  employeeId?: string
   employeename: string
   dates: P112DateGroup[]
 }
@@ -785,11 +790,35 @@ function normalizeReportKey(value: string): string {
   return normalizeReportText(value).toLowerCase()
 }
 
+function extractEmployeeId(record: Record<string, unknown>): string {
+  return String(
+    record.employeeId ??
+      record.employeeid ??
+      record.userid ??
+      record.userId ??
+      record.USERID ??
+      record.user_id ??
+      "",
+  ).trim()
+}
+
+/**
+ * Resolve a stable grouping key per employee so rows with name-format variants
+ * (e.g. "Nancy Cruz-Garcia" / "Cruz-garcia Nancy") merge when an `employeeId` is present.
+ * Falls back to the normalized `employeename` when no id is returned.
+ */
+function resolveEmployeeGroupKey(employeeId: string | undefined, employeename: string): string {
+  const trimmedId = (employeeId ?? "").trim()
+  if (trimmedId) return `id:${trimmedId.toLowerCase()}`
+  const normalizedName = normalizeReportKey(employeename)
+  return normalizedName ? `name:${normalizedName}` : ""
+}
+
 export function unwrapReportDataRecords(raw: unknown): ReportDataRecord[] {
   return unwrapListData(raw).map((row) => {
     const record = asRecord(row)
     return {
-      employeeId: String(record.employeeId ?? record.employeeid ?? record.userid ?? record.userId ?? "").trim(),
+      employeeId: extractEmployeeId(record),
       employeename: normalizeReportText(String(record.employeename ?? record.employeeName ?? "")),
       program: normalizeReportText(String(record.program ?? "")),
       activity: normalizeReportText(String(record.activity ?? "")),
@@ -866,14 +895,16 @@ function toNumber(value: string | number): number {
  */
 export function groupReportDataByEmployee(records: ReportDataRecord[]): GroupedEmployee[] {
   return records.reduce<GroupedEmployee[]>((acc, curr) => {
-    const employeeKey = curr.employeeId
-      ? `id:${curr.employeeId}`
-      : `name:${normalizeReportKey(curr.employeename)}`
+    const employeeKey =
+      resolveEmployeeGroupKey(curr.employeeId, curr.employeename) ||
+      `name:${normalizeReportKey(curr.employeename)}`
     let employee = acc.find((emp) => emp.employeeKey === employeeKey)
 
     if (!employee) {
       employee = { employeeKey, empname: curr.employeename, programs: [] }
       acc.push(employee)
+    } else if (!employee.empname && curr.employeename) {
+      employee.empname = curr.employeename
     }
 
     let program = employee.programs.find((prog) => prog.program === curr.program)
@@ -939,26 +970,29 @@ export function formatDssrpt2Fte(value: string | number): string {
 /**
  * Group P101 rows by employee → activity → program.
  *
- * Employee / activity matching is case-insensitive and whitespace-normalized so
- * the same person is not split across multiple pages when the API returns
- * slight name variants (e.g. trailing space). Duplicate program lines under an
- * activity are summed — P101 is a summation report.
+ * Employees are keyed by `employeeId` (falling back to normalized `employeename`)
+ * so the same person is not split across pages when the API returns name variants
+ * (e.g. "Nancy Cruz-Garcia" / "Cruz-garcia Nancy"). Duplicate program lines under
+ * an activity are summed — P101 is a summation report.
  */
 export function groupP101DataByEmployee(records: ReportDataRecord[]): P101GroupedEmployee[] {
   const employees: P101GroupedEmployee[] = []
   const employeeIndexByKey = new Map<string, number>()
 
   for (const curr of records) {
-    const employeeKey = normalizeReportKey(curr.employeename)
+    const employeeKey = resolveEmployeeGroupKey(curr.employeeId, curr.employeename)
     if (!employeeKey) continue
 
     let employeeIdx = employeeIndexByKey.get(employeeKey)
     if (employeeIdx === undefined) {
       employeeIdx = employees.length
       employeeIndexByKey.set(employeeKey, employeeIdx)
-      employees.push({ employeename: curr.employeename, activities: [] })
+      employees.push({ employeeKey, employeename: curr.employeename, activities: [] })
     }
     const employee = employees[employeeIdx]!
+    if (!employee.employeename && curr.employeename) {
+      employee.employeename = curr.employeename
+    }
 
     const activityKey = normalizeReportKey(curr.activity)
     let activityGroup = employee.activities.find(
@@ -1054,7 +1088,7 @@ export function getP101AllCategoryTotalsByEmployee(
   const totals = new Map<string, P101AllCategoryTotals>()
 
   for (const record of records) {
-    const key = normalizeReportKey(record.employeename)
+    const key = resolveEmployeeGroupKey(record.employeeId, record.employeename)
     if (!key) continue
 
     const hours = toNumber(record.activitytime) + toNumber(record.traveltime)
@@ -1076,11 +1110,20 @@ export function getP101AllCategoryTotalsByEmployee(
 
 export function getP101AllTotalsForEmployee(
   totalsByEmployee: Map<string, P101AllCategoryTotals> | undefined,
-  employeename: string,
+  employeeKeyOrName: string,
+  fallbackEmployeeName?: string,
 ): P101AllCategoryTotals {
   const empty: P101AllCategoryTotals = { ffpTotal: 0, maaTotal: 0, periodTotal: 0 }
   if (!totalsByEmployee) return empty
-  return totalsByEmployee.get(normalizeReportKey(employeename)) ?? empty
+  const direct = totalsByEmployee.get(employeeKeyOrName)
+  if (direct) return direct
+  const normalizedName = normalizeReportKey(fallbackEmployeeName ?? employeeKeyOrName)
+  if (!normalizedName) return empty
+  return (
+    totalsByEmployee.get(`name:${normalizedName}`) ??
+    totalsByEmployee.get(normalizedName) ??
+    empty
+  )
 }
 
 /** Month + year label for P101-ALL period total line (e.g. "May 2026"). */
@@ -1144,7 +1187,7 @@ export function unwrapP110SSRecords(raw: unknown): P110SSRecord[] {
   return unwrapListData(raw).map((row) => {
     const record = asRecord(row)
     return {
-      employeeId: String(record.employeeId ?? record.userid ?? record.userId ?? ""),
+      employeeId: extractEmployeeId(record),
       employeename: String(record.employeename ?? record.employeeName ?? ""),
       date: String(record.date ?? ""),
       program: String(record.program ?? ""),
@@ -1162,13 +1205,15 @@ export function groupP110SSByEmployee(records: P110SSRecord[]): P110SSGroupedEmp
   > = {}
 
   for (const record of records) {
-    const groupKey = record.employeeId || record.employeename
+    const groupKey = resolveEmployeeGroupKey(record.employeeId, record.employeename) || record.employeename
     if (!grouped[groupKey]) {
       grouped[groupKey] = {
         employeeId: record.employeeId,
         employeename: record.employeename,
         dates: {},
       }
+    } else if (!grouped[groupKey].employeename && record.employeename) {
+      grouped[groupKey].employeename = record.employeename
     }
 
     const employee = grouped[groupKey]
@@ -1274,7 +1319,7 @@ export function unwrapP110Records(raw: unknown): P110Record[] {
   return unwrapListData(raw).map((row) => {
     const record = asRecord(row)
     return {
-      employeeId: String(record.employeeId ?? record.userid ?? record.userId ?? ""),
+      employeeId: extractEmployeeId(record),
       employeename: String(record.employeename ?? record.employeeName ?? ""),
       date: String(record.date ?? ""),
       program: String(record.program ?? ""),
@@ -1294,13 +1339,15 @@ export function groupP110ByEmployee(records: P110Record[]): P110GroupedEmployee[
   > = {}
 
   for (const record of records) {
-    const groupKey = record.employeeId || record.employeename
+    const groupKey = resolveEmployeeGroupKey(record.employeeId, record.employeename) || record.employeename
     if (!grouped[groupKey]) {
       grouped[groupKey] = {
         employeeId: record.employeeId,
         employeename: record.employeename,
         dates: {},
       }
+    } else if (!grouped[groupKey].employeename && record.employeename) {
+      grouped[groupKey].employeename = record.employeename
     }
 
     const employee = grouped[groupKey]
@@ -1381,6 +1428,7 @@ export function unwrapP111Records(raw: unknown): P111Record[] {
   return unwrapListData(raw).map((row) => {
     const record = asRecord(row)
     return {
+      employeeId: extractEmployeeId(record),
       employeename: String(record.employeename ?? record.employeeName ?? ""),
       date: String(record.date ?? ""),
       starttime: String(record.starttime ?? record.startTime ?? ""),
@@ -1397,15 +1445,18 @@ export function unwrapP111Records(raw: unknown): P111Record[] {
 export function groupP111ByEmployee(records: P111Record[]): P111GroupedEmployee[] {
   const grouped: Record<
     string,
-    { employeename: string; dates: Record<string, P111DateGroup> }
+    { employeeId?: string; employeename: string; dates: Record<string, P111DateGroup> }
   > = {}
 
   for (const record of records) {
-    if (!grouped[record.employeename]) {
-      grouped[record.employeename] = { employeename: record.employeename, dates: {} }
+    const groupKey = resolveEmployeeGroupKey(record.employeeId, record.employeename) || record.employeename
+    if (!grouped[groupKey]) {
+      grouped[groupKey] = { employeeId: record.employeeId, employeename: record.employeename, dates: {} }
+    } else if (!grouped[groupKey].employeename && record.employeename) {
+      grouped[groupKey].employeename = record.employeename
     }
 
-    const employee = grouped[record.employeename]
+    const employee = grouped[groupKey]
     if (!employee.dates[record.date]) {
       employee.dates[record.date] = {
         date: record.date,
@@ -1420,6 +1471,7 @@ export function groupP111ByEmployee(records: P111Record[]): P111GroupedEmployee[
   }
 
   return Object.values(grouped).map((employee) => ({
+    employeeId: employee.employeeId,
     employeename: employee.employeename,
     dates: Object.values(employee.dates),
   }))
@@ -1435,6 +1487,7 @@ export function unwrapP112Records(raw: unknown): P112Record[] {
   return unwrapListData(raw).map((row) => {
     const record = asRecord(row)
     return {
+      employeeId: extractEmployeeId(record),
       employeename: String(record.employeename ?? record.employeeName ?? ""),
       date: String(record.date ?? ""),
       starttime: String(record.starttime ?? record.startTime ?? ""),
@@ -1452,15 +1505,18 @@ export function unwrapP112Records(raw: unknown): P112Record[] {
 export function groupP112ByEmployee(records: P112Record[]): P112GroupedEmployee[] {
   const grouped: Record<
     string,
-    { employeename: string; dates: Record<string, P112DateGroup> }
+    { employeeId?: string; employeename: string; dates: Record<string, P112DateGroup> }
   > = {}
 
   for (const record of records) {
-    if (!grouped[record.employeename]) {
-      grouped[record.employeename] = { employeename: record.employeename, dates: {} }
+    const groupKey = resolveEmployeeGroupKey(record.employeeId, record.employeename) || record.employeename
+    if (!grouped[groupKey]) {
+      grouped[groupKey] = { employeeId: record.employeeId, employeename: record.employeename, dates: {} }
+    } else if (!grouped[groupKey].employeename && record.employeename) {
+      grouped[groupKey].employeename = record.employeename
     }
 
-    const employee = grouped[record.employeename]
+    const employee = grouped[groupKey]
     if (!employee.dates[record.date]) {
       employee.dates[record.date] = {
         date: record.date,
@@ -1477,6 +1533,7 @@ export function groupP112ByEmployee(records: P112Record[]): P112GroupedEmployee[
   }
 
   return Object.values(grouped).map((employee) => ({
+    employeeId: employee.employeeId,
     employeename: employee.employeename,
     dates: Object.values(employee.dates),
   }))
@@ -1728,6 +1785,7 @@ export function sortDssrpt2ByActivityCode(a: Dssrpt2Program, b: Dssrpt2Program):
 
 function groupDssrpt2ByEmployee(
   rows: Array<{
+    userId?: string
     employeename: string
     employeeId: string
     totalFteHours: number
@@ -1738,11 +1796,12 @@ function groupDssrpt2ByEmployee(
 
   for (const emp of rows) {
     const name = formatDssrpt2EmployeeName(emp.employeename)
+    const key = resolveEmployeeGroupKey(emp.userId || emp.employeeId, name) || name
     const activityTotal = emp.programs.reduce((sum, program) => sum + program.activityTime, 0)
-    const existing = grouped.get(name)
+    const existing = grouped.get(key)
 
     if (!existing) {
-      grouped.set(name, {
+      grouped.set(key, {
         employeename: name,
         employeeId: emp.employeeId,
         totalActivityTime: activityTotal,
@@ -1770,8 +1829,9 @@ export function unwrapDssrpt2Response(raw: unknown, fallbackDates?: {
   const rows = list.map((item) => {
     const row = asRecord(item)
     return {
+      userId: String(row.userid ?? row.userId ?? row.USERID ?? row.user_id ?? "").trim(),
       employeename: String(row.employeename ?? row.employeeName ?? ""),
-      employeeId: String(row.employeeId ?? row.employeeid ?? row.empl ?? ""),
+      employeeId: String(row.employeeId ?? row.employeeid ?? row.empl ?? "").trim(),
       totalFteHours: toNumber((row.totalftehours ?? row.totalFteHours ?? 0) as string | number),
       startdate: String(row.startdate ?? row.startDate ?? ""),
       enddate: String(row.enddate ?? row.endDate ?? ""),
