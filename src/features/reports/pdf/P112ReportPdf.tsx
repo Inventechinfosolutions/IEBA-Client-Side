@@ -428,7 +428,7 @@ function P112ReportDocument({
     <Document>
       {employees.map((employee, index) => (
         <P112ReportPage
-          key={`${employee.employeename}-${index}`}
+          key={`${employee.employeeId || employee.employeename}-${index}`}
           meta={meta}
           footerVariant={footerVariant}
           printedOn={printedOn}
