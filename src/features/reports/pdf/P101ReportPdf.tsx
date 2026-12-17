@@ -435,7 +435,7 @@ function P101ReportDocument({
     <Document>
       {groupedEmployees.map((employee, index) => (
         <P101ReportPage
-          key={`${employee.employeename}-${index}`}
+          key={employee.employeeKey ?? `${employee.employeename}-${index}`}
           meta={meta}
           footerVariant={footerVariant}
           printedOn={printedOn}
@@ -446,6 +446,7 @@ function P101ReportDocument({
             useCategoryTotals={useCategoryTotals}
             categoryTotals={getP101AllTotalsForEmployee(
               categoryTotalsByEmployee,
+              employee.employeeKey ?? employee.employeename,
               employee.employeename,
             )}
             periodLabel={periodLabel}
